@@ -27,6 +27,8 @@ LEGEND_H = 60
 CARD_NAME_AREA = 30  # space above the first symbol row, for the module name
 SYMBOL_ROW_H = 16
 CARD_BOTTOM_PAD = 12
+SYMBOL_WRAP = 34  # chars per symbol line before wrapping (functions)
+SYMBOL_WRAP_METHOD = 30  # methods are indented, so slightly less room
 
 # All containers share this width so canvas packing uses a uniform column grid.
 CONTAINER_W = CARD_COLS * CARD_W + (CARD_COLS - 1) * CARD_GAP + 2 * CONTAINER_PAD  # 472
@@ -105,15 +107,78 @@ NOTE_IMPACT = (
 EMPTY_NOTE = "No Python modules found under the scanned root."
 
 
-def _card_height(card: model.Card) -> int:
-    """A plain module card is fixed height; an expanded one grows with its symbols.
+def _symbol_label(sym: model.Symbol) -> str:
+    """Display label for a symbol: class → bare name; function → name + signature;
+    method → short name (no ``Class.`` prefix, it sits under its class) + signature."""
+    if sym.kind == model.CLASS:
+        return sym.qualname
+    short = sym.qualname.rsplit(".", 1)[-1] if sym.kind == model.METHOD else sym.qualname
+    return short + (sym.signature or "()")
 
-    Never shorter than a plain card, so a lightly-populated expanded card still reads as
-    a card rather than a sliver.
-    """
+
+def _split_label(label: str) -> list[str]:
+    """Bracket-aware break points: after each top-level argument and before ``->``.
+    A single type is never split internally (only between arguments)."""
+    pieces: list[str] = []
+    cur = ""
+    depth = 0
+    in_return = False
+    i, n = 0, len(label)
+    while i < n:
+        c = label[i]
+        if c in "([{":
+            depth += 1
+            cur += c
+            i += 1
+        elif c in ")]}":
+            depth -= 1
+            cur += c
+            i += 1
+        elif not in_return and depth == 1 and label[i : i + 2] == ", ":
+            cur += ","
+            pieces.append(cur)
+            cur = ""
+            i += 2
+        elif depth == 0 and label[i : i + 4] == " -> ":
+            if cur:
+                pieces.append(cur)
+            cur = "-> "
+            in_return = True
+            i += 4
+        else:
+            cur += c
+            i += 1
+    if cur:
+        pieces.append(cur)
+    return pieces
+
+
+def symbol_lines(sym: model.Symbol) -> list[str]:
+    """The symbol label wrapped to fit a card (no truncation). Shared by layout & render
+    so heights and positions agree."""
+    label = _symbol_label(sym)
+    budget = SYMBOL_WRAP_METHOD if sym.kind == model.METHOD else SYMBOL_WRAP
+    lines: list[str] = []
+    line = ""
+    for piece in _split_label(label):
+        candidate = f"{line} {piece}".strip() if line else piece
+        if line and len(candidate) > budget:
+            lines.append(line)
+            line = piece
+        else:
+            line = candidate
+    if line:
+        lines.append(line)
+    return lines or [label]
+
+
+def _card_height(card: model.Card) -> int:
+    """A plain module card is fixed height; an expanded one grows with its (wrapped)
+    symbol rows. Never shorter than a plain card."""
     if not card.symbols:
         return CARD_H
-    return max(CARD_H, CARD_NAME_AREA + len(card.symbols) * SYMBOL_ROW_H + CARD_BOTTOM_PAD)
+    total_lines = sum(len(symbol_lines(s)) for s in card.symbols)
+    return max(CARD_H, CARD_NAME_AREA + total_lines * SYMBOL_ROW_H + CARD_BOTTOM_PAD)
 
 
 def _rows(cards: list[model.Card]) -> list[list[model.Card]]:

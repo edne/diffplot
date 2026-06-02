@@ -27,7 +27,6 @@ CONTAINER_CHROME = {
 NAME_BUDGET = 28  # chars that fit on a card's title line
 NOTE_BUDGET = 38  # chars that fit on a card's note line
 TITLE_BUDGET = 56  # chars on a container header
-SYMBOL_BUDGET = 30  # chars on a symbol row
 
 # Arrow markers for import edges (slate) and dangling edges toward a removed module (rose).
 DEFS = (
@@ -95,16 +94,20 @@ def _card_svg(box: layout_mod.CardBox) -> list[str]:
             )
         )
     if card.symbols:
-        for i, sym in enumerate(card.symbols):
+        line_no = 0
+        for sym in card.symbols:
             sym_style = model.STYLE[sym.status]
-            sy = box.y + layout_mod.CARD_NAME_AREA + i * layout_mod.SYMBOL_ROW_H + 11
-            lines.append(
-                _el(
-                    "text",
-                    {"x": box.x + 14, "y": sy, "font-size": 9.5, "fill": sym_style.name_fill},
-                    f"{sym_style.glyph} {_truncate(sym.name, SYMBOL_BUDGET, keep_tail=True)}",
+            base = box.x + 14 + (14 if sym.kind == model.METHOD else 0)  # methods sit under their class
+            for j, text in enumerate(layout_mod.symbol_lines(sym)):
+                sy = box.y + layout_mod.CARD_NAME_AREA + line_no * layout_mod.SYMBOL_ROW_H + 11
+                if j == 0:
+                    x, content = base, f"{sym_style.glyph} {text}"  # status glyph on the first line only
+                else:
+                    x, content = base + 12, text  # continuation lines indented past the glyph
+                lines.append(
+                    _el("text", {"x": x, "y": sy, "font-size": 9.5, "fill": sym_style.name_fill}, content)
                 )
-            )
+                line_no += 1
     elif card.note:
         lines.append(
             _el(

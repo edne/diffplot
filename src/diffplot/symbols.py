@@ -16,15 +16,52 @@ class SymbolParseError(Exception):
     """Raised when a module cannot be parsed to discover its symbols."""
 
 
-def _func_kind(node: ast.AST) -> bool:
-    return isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+class _StripQualifiers(ast.NodeTransformer):
+    """Drop module qualifiers in a type expression: ``model.Symbol`` → ``Symbol``."""
+
+    def visit_Attribute(self, node: ast.Attribute) -> ast.AST:
+        self.generic_visit(node)
+        return ast.Name(id=node.attr, ctx=ast.Load())
+
+
+def _annotation(node: ast.expr) -> str:
+    return ast.unparse(_StripQualifiers().visit(node))
+
+
+def _format_arg(arg: ast.arg) -> str:
+    """A parameter shown by its *type* only (or its name when unannotated)."""
+    return _annotation(arg.annotation) if arg.annotation is not None else arg.arg
+
+
+def _signature(node: ast.FunctionDef | ast.AsyncFunctionDef, drop_first: bool) -> str:
+    """Build a compact ``(types) -> return`` signature.
+
+    Arguments are shown by type only; ``drop_first`` removes a leading ``self``/``cls``.
+    """
+    a = node.args
+    positional = list(a.posonlyargs) + list(a.args)
+    if drop_first and positional and positional[0].arg in ("self", "cls"):
+        positional = positional[1:]
+    parts = [_format_arg(arg) for arg in positional]
+    if a.vararg:
+        parts.append("*" + _format_arg(a.vararg))
+    elif a.kwonlyargs:
+        parts.append("*")
+    parts += [_format_arg(arg) for arg in a.kwonlyargs]
+    if a.kwarg:
+        parts.append("**" + _format_arg(a.kwarg))
+    sig = "(" + ", ".join(parts) + ")"
+    if node.returns is not None:
+        sig += " -> " + _annotation(node.returns)
+    return sig
 
 
 def discover(root: Path, rel_path: str) -> tuple[model.Symbol, ...]:
     """Return the module's top-level functions/classes and one level of methods.
 
-    Every returned symbol has ``status == present``. Ordered by ``qualname``.
-    Raises :class:`SymbolParseError` if the file is not valid Python.
+    Every returned symbol has ``status == present`` and a signature (for callables).
+    Ordered by ``qualname``. Raises :class:`SymbolParseError` if the file is not valid
+    Python.
     """
     path = Path(root) / rel_path
     source = path.read_text(encoding="utf-8")
@@ -35,15 +72,14 @@ def discover(root: Path, rel_path: str) -> tuple[model.Symbol, ...]:
 
     found: list[model.Symbol] = []
     for node in tree.body:
-        if _func_kind(node):
-            name = node.name  # type: ignore[attr-defined]
-            found.append(model.Symbol(f"{name}()", name, model.FUNCTION, model.PRESENT))
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            found.append(model.Symbol(node.name, model.FUNCTION, model.PRESENT, _signature(node, False)))
         elif isinstance(node, ast.ClassDef):
-            found.append(model.Symbol(node.name, node.name, model.CLASS, model.PRESENT))
+            found.append(model.Symbol(node.name, model.CLASS, model.PRESENT))
             for sub in node.body:
-                if _func_kind(sub):
-                    qual = f"{node.name}.{sub.name}"  # type: ignore[attr-defined]
-                    found.append(model.Symbol(f"{qual}()", qual, model.METHOD, model.PRESENT))
+                if isinstance(sub, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    qual = f"{node.name}.{sub.name}"
+                    found.append(model.Symbol(qual, model.METHOD, model.PRESENT, _signature(sub, True)))
     return tuple(sorted(found, key=lambda s: s.qualname))
 
 

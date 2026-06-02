@@ -80,10 +80,20 @@ Un `path` può puntare a un **simbolo** dentro un modulo con il selettore `::`:
 {"path": "pkg/api.py::parse()",    "status": "add"}
 ```
 
-- diffplot fa il **parse AST** del modulo e mostra i simboli scoperti come righe
-  `present` (contesto), con sopra lo stato dei simboli citati. Solo i moduli con almeno
-  una modifica di simbolo vengono **espansi**; gli altri restano card compatte.
+- diffplot fa il **parse AST** del modulo. Solo i moduli con almeno una modifica di
+  simbolo vengono **espansi**; gli altri restano card compatte.
+- Di default la card espansa mostra **solo i simboli cambiati** (add/remove/modify) —
+  sui moduli grandi elencarli tutti è rumoroso — più l'header della classe a cui
+  appartiene un metodo cambiato (così il rientro resta leggibile). Con `--all-symbols`
+  vengono mostrati anche tutti i fratelli `present` come contesto.
 - Granularità: funzioni e classi top-level, più i metodi (nome qualificato `Classe.metodo`).
+- Resa per **kind**: le classi sono righe-header, i loro metodi sono rientrati sotto
+  (nome corto, senza prefisso `Classe.`), le funzioni top-level restano a sinistra.
+- Ogni funzione/metodo mostra la **firma** estratta dall'AST: i parametri sono indicati
+  per **tipo** (i nomi e i default sono omessi, i qualificatori di modulo rimossi —
+  `model.Symbol`→`Symbol`, `self`/`cls` tolti dai metodi) più il tipo di ritorno. Le firme
+  lunghe **vanno a capo** (niente troncamento) e la card cresce in altezza. Visibile anche
+  via `diffplot symbols`.
 - Un modulo con voci-simbolo diventa automaticamente `modify` (o `add` se il file non
   esiste ancora — in tal caso i simboli vanno dichiarati tutti come `add`, col marcatore
   `()` per distinguere funzioni da classi).

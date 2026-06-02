@@ -207,21 +207,38 @@ def _default_subtitle(counts: dict[str, int]) -> str:
     return " · ".join(parts) if parts else "no changes"
 
 
+def _declared_kind(qual: str, is_callable: bool) -> str:
+    """Infer a declared (no-AST) symbol's kind from its selector."""
+    if "." in qual:
+        return model.METHOD
+    return model.FUNCTION if is_callable else model.CLASS
+
+
 def _build_symbols(
-    root: Path, rel: str, exists: bool, changes: dict[str, tuple[str, bool]]
+    root: Path, rel: str, exists: bool, changes: dict[str, tuple[str, bool]], context: bool
 ) -> list[model.Symbol]:
-    """Merge discovered (present) symbols with the manifest's symbol-level changes."""
-    result: dict[str, model.Symbol] = {}
-    if exists:
-        for sym in symbols.discover(root, rel):
-            result[sym.qualname] = sym
+    """Build the symbol rows for an expanded module.
+
+    By default only the *changed* symbols are shown (large modules get noisy otherwise),
+    plus the header of any class that owns a shown method so the indentation keeps meaning.
+    With ``context=True`` all discovered (present) siblings are kept too.
+    """
+    discovered = {s.qualname: s for s in symbols.discover(root, rel)} if exists else {}
+    result: dict[str, model.Symbol] = dict(discovered) if context else {}
+
     for qual, (status, is_callable) in changes.items():
-        if qual in result:
-            result[qual].status = status
-        else:  # a declared (new) symbol — no AST to learn its kind from
-            kind = model.FUNCTION if is_callable else model.CLASS
-            display = f"{qual}()" if is_callable else qual
-            result[qual] = model.Symbol(display, qual, kind, status)
+        if qual in discovered:
+            base = discovered[qual]  # reuse the AST-derived kind + signature
+            result[qual] = model.Symbol(base.qualname, base.kind, status, base.signature)
+        else:
+            result[qual] = model.Symbol(qual, _declared_kind(qual, is_callable), status)
+
+    if not context:  # keep the class header of any shown method, for context
+        for qual in list(result):
+            cls = qual.split(".", 1)[0]
+            if "." in qual and cls not in result and cls in discovered:
+                result[cls] = discovered[cls]
+
     return sorted(result.values(), key=lambda s: s.qualname)
 
 
@@ -230,12 +247,14 @@ def build_diagram(
     manifest: dict,
     graph: imports_mod.Graph | None = None,
     compute_impact: bool = True,
+    symbols_context: bool = False,
 ) -> model.Diagram:
     """Merge a (validated) manifest onto a scan and return a :class:`Diagram`.
 
     When ``compute_impact`` is set, the internal import graph is used to tag modules
     impacted by changed (modify/remove) modules and to add 1-hop import arrows toward
-    them. ``graph`` is reused if given, else built on demand.
+    them. ``graph`` is reused if given, else built on demand. ``symbols_context`` keeps
+    every discovered symbol in expanded cards instead of only the changed ones.
     """
     root = Path(root)
 
@@ -275,7 +294,7 @@ def build_diagram(
         else:
             status, note = model.PRESENT, ""
 
-        syms = _build_symbols(root, rel, exists, symbol_changes[rel]) if expand else []
+        syms = _build_symbols(root, rel, exists, symbol_changes[rel], symbols_context) if expand else []
         counts[status] += 1
         container = scan.top_level(rel)
         by_container.setdefault(container, []).append(

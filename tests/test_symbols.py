@@ -32,10 +32,26 @@ def helper():
 '''
 
 
+TYPED_SRC = '''\
+def build(p: Path, n: int = 0) -> bool:
+    return True
+
+
+def make(x: pkg.mod.Thing) -> list[helpers.Node]:
+    pass
+
+
+class Svc:
+    def run(self, opts: dict[str, int]) -> None:
+        pass
+'''
+
+
 def make_codebase(base: Path) -> Path:
     (base / "pkg").mkdir(parents=True)
     (base / "pkg" / "__init__.py").write_text("", encoding="utf-8")
     (base / "pkg" / "api.py").write_text(API_SRC, encoding="utf-8")
+    (base / "pkg" / "typed.py").write_text(TYPED_SRC, encoding="utf-8")
     (base / "pkg" / "broken.py").write_text("def (:\n", encoding="utf-8")
     return base
 
@@ -53,17 +69,23 @@ class DiscoverTests(unittest.TestCase):
         quals = [s.qualname for s in syms]
         self.assertEqual(quals, ["Client", "Client.close", "Client.run", "helper", "parse"])
 
-    def test_kinds_and_display(self):
+    def test_kinds_and_signature(self):
         by_qual = {s.qualname: s for s in symbols.discover(self.root, "pkg/api.py")}
         self.assertEqual(by_qual["Client"].kind, model.CLASS)
-        self.assertEqual(by_qual["Client"].name, "Client")
+        self.assertEqual(by_qual["Client"].signature, "")
         self.assertEqual(by_qual["Client.run"].kind, model.METHOD)
-        self.assertEqual(by_qual["Client.run"].name, "Client.run()")
+        self.assertEqual(by_qual["Client.run"].signature, "()")  # self dropped
         self.assertEqual(by_qual["parse"].kind, model.FUNCTION)
-        self.assertEqual(by_qual["parse"].name, "parse()")
+        self.assertEqual(by_qual["parse"].signature, "()")
 
     def test_all_present(self):
         self.assertTrue(all(s.status == model.PRESENT for s in symbols.discover(self.root, "pkg/api.py")))
+
+    def test_types_only_signature_and_qualifier_stripping(self):
+        by_qual = {s.qualname: s for s in symbols.discover(self.root, "pkg/typed.py")}
+        self.assertEqual(by_qual["build"].signature, "(Path, int) -> bool")  # names + defaults dropped
+        self.assertEqual(by_qual["make"].signature, "(Thing) -> list[Node]")  # qualifiers stripped
+        self.assertEqual(by_qual["Svc.run"].signature, "(dict[str, int]) -> None")  # self dropped
 
     def test_syntax_error_raises(self):
         with self.assertRaises(symbols.SymbolParseError):
@@ -175,7 +197,7 @@ class SymbolBuildTests(unittest.TestCase):
                     return card
         return None
 
-    def test_existing_module_expands_with_siblings(self):
+    def test_default_shows_only_changed(self):
         d = overlay.build_diagram(
             self.root,
             {"changes": [
@@ -186,14 +208,32 @@ class SymbolBuildTests(unittest.TestCase):
         card = self._card(d, "pkg/api.py")
         self.assertEqual(card.status, model.MODIFY)
         by_qual = {s.qualname: s for s in card.symbols}
-        # present siblings preserved
-        self.assertEqual(by_qual["helper"].status, model.PRESENT)
-        self.assertEqual(by_qual["Client"].status, model.PRESENT)
-        # overridden symbol
+        # only the changed symbols — unchanged siblings hidden
+        self.assertEqual(set(by_qual), {"parse", "newfn"})
         self.assertEqual(by_qual["parse"].status, model.MODIFY)
-        # declared new symbol with callable kind
         self.assertEqual(by_qual["newfn"].status, model.ADD)
         self.assertEqual(by_qual["newfn"].kind, model.FUNCTION)
+
+    def test_changed_method_keeps_class_header(self):
+        d = overlay.build_diagram(
+            self.root, {"changes": [{"path": "pkg/api.py::Client.run", "status": "modify"}]}
+        )
+        by_qual = {s.qualname: s for s in self._card(d, "pkg/api.py").symbols}
+        # the modified method plus its class header (for the indentation to make sense)
+        self.assertEqual(set(by_qual), {"Client", "Client.run"})
+        self.assertEqual(by_qual["Client"].status, model.PRESENT)
+        self.assertEqual(by_qual["Client.run"].status, model.MODIFY)
+
+    def test_all_symbols_keeps_siblings(self):
+        d = overlay.build_diagram(
+            self.root,
+            {"changes": [{"path": "pkg/api.py::parse", "status": "modify"}]},
+            symbols_context=True,
+        )
+        by_qual = {s.qualname: s for s in self._card(d, "pkg/api.py").symbols}
+        self.assertEqual(by_qual["helper"].status, model.PRESENT)
+        self.assertEqual(by_qual["Client"].status, model.PRESENT)
+        self.assertEqual(by_qual["parse"].status, model.MODIFY)
 
     def test_symbols_sorted(self):
         d = overlay.build_diagram(self.root, {"changes": [{"path": "pkg/api.py::parse", "status": "modify"}]})
@@ -238,14 +278,14 @@ class SymbolLayoutTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_expanded_card_taller_than_plain(self):
-        many = [model.Symbol(f"f{i}()", f"f{i}", model.FUNCTION, model.MODIFY) for i in range(5)]
+        many = [model.Symbol(f"f{i}", model.FUNCTION, model.MODIFY) for i in range(5)]
         expanded = model.Card("api.py", "pkg/api.py", model.MODIFY, symbols=many)
         plain = model.Card("x.py", "pkg/x.py", model.PRESENT)
         self.assertGreater(layout._card_height(expanded), layout._card_height(plain))
 
     def test_lightly_populated_card_not_shorter_than_plain(self):
         one = model.Card("api.py", "pkg/api.py", model.MODIFY, symbols=[
-            model.Symbol("parse()", "parse", model.FUNCTION, model.MODIFY)
+            model.Symbol("parse", model.FUNCTION, model.MODIFY)
         ])
         plain = model.Card("x.py", "pkg/x.py", model.PRESENT)
         self.assertEqual(layout._card_height(one), layout._card_height(plain))
@@ -261,6 +301,21 @@ class SymbolLayoutTests(unittest.TestCase):
             for card in box.cards:
                 self.assertLessEqual(card.x + card.w, box.x + box.w)
                 self.assertLessEqual(card.y + card.h, box.y + box.h)
+
+    def test_long_signature_wraps(self):
+        sym = model.Symbol(
+            "f", model.FUNCTION, model.MODIFY,
+            "(str, int, str | None, list[str], set[str]) -> set[str]",
+        )
+        wrapped = layout.symbol_lines(sym)
+        self.assertGreater(len(wrapped), 1)
+        self.assertTrue(all(len(line) <= layout.SYMBOL_WRAP for line in wrapped))
+
+    def test_short_signature_single_line(self):
+        self.assertEqual(
+            layout.symbol_lines(model.Symbol("g", model.FUNCTION, model.MODIFY, "() -> int")),
+            ["g() -> int"],
+        )
 
 
 class SymbolRenderTests(unittest.TestCase):
@@ -287,10 +342,14 @@ class SymbolRenderTests(unittest.TestCase):
 
     def test_symbol_rows_present(self):
         self.assertIn("~ parse()", self.svg)
-        self.assertIn("− Client.run()", self.svg)
+        self.assertIn("− run()", self.svg)  # method: short name (no Class. prefix), self dropped
 
-    def test_present_siblings_rendered(self):
-        self.assertIn("✓ helper()", self.svg)
+    def test_class_header_shown_for_changed_method(self):
+        self.assertIn("✓ Client", self.svg)  # header kept so the indented method has context
+
+    def test_unchanged_siblings_hidden_by_default(self):
+        self.assertNotIn("helper()", self.svg)  # present sibling not shown by default
+        self.assertNotIn("close()", self.svg)
 
     def test_deterministic(self):
         again = render.render(

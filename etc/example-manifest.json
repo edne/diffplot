@@ -3,6 +3,8 @@
   "subtitle": "diff a granularità mista: moduli e simboli (classi/funzioni/metodi)",
   "changes": [
     {"path": "diffplot/render.py", "status": "modify", "note": "tema configurabile"},
+    {"path": "diffplot/imports.py::Graph.importers_of", "status": "modify", "note": "memoizza"},
+    {"path": "diffplot/imports.py::Graph.roots", "status": "add", "note": "nuovo metodo"},
     {"path": "diffplot/scan.py::scan_modules", "status": "modify", "note": "ignora .venv"},
     {"path": "diffplot/scan.py::scan_packages()", "status": "add", "note": "scoperta package"},
     {"path": "diffplot/scan.py::module_exists", "status": "remove", "note": "non più usata"},

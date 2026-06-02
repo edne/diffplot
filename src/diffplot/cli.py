@@ -66,7 +66,7 @@ def _cmd_symbols(args: argparse.Namespace) -> int:
     except symbols.SymbolParseError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return EXIT_VALIDATION
-    data = [{"qualname": s.qualname, "kind": s.kind} for s in syms]
+    data = [{"qualname": s.qualname, "kind": s.kind, "signature": s.signature} for s in syms]
     _write(args.out, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
     return EXIT_OK
 
@@ -130,7 +130,11 @@ def _cmd_render(args: argparse.Namespace) -> int:
         return result
     root, manifest = result
     diagram = overlay.build_diagram(
-        root, manifest, graph=graph, compute_impact=not args.no_impact
+        root,
+        manifest,
+        graph=graph,
+        compute_impact=not args.no_impact,
+        symbols_context=args.all_symbols,
     )
     lay = layout.compute(diagram)
     try:
@@ -180,6 +184,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_render.add_argument(
         "--no-impact", action="store_true", help="skip import-graph impact (flat module diff only)"
+    )
+    p_render.add_argument(
+        "--all-symbols",
+        action="store_true",
+        help="in expanded modules show every symbol, not only the changed ones",
     )
     p_render.set_defaults(func=_cmd_render)
 

@@ -63,12 +63,17 @@ LEGEND_LABEL = {
 
 @dataclass
 class Symbol:
-    """A class, function, or method shown as a row inside an expanded module card."""
+    """A class, function, or method shown as a row inside an expanded module card.
 
-    name: str  # display label, e.g. "Client.run()" / "Foo"
+    The display label is derived (by the renderer) from ``qualname`` + ``kind`` +
+    ``signature``: a class shows its bare name, a function its name + signature, a method
+    is indented and shows its short name (without the ``Class.`` prefix) + signature.
+    """
+
     qualname: str  # match key, e.g. "Client.run" / "foo" / "Foo"
     kind: str  # FUNCTION | CLASS | METHOD
     status: str  # present | add | remove | modify
+    signature: str = ""  # e.g. "(self, x: int) -> bool"; empty for classes / declared
 
 
 @dataclass
