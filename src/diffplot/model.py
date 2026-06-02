@@ -74,6 +74,8 @@ class Symbol:
     kind: str  # FUNCTION | CLASS | METHOD
     status: str  # present | add | remove | modify
     signature: str = ""  # e.g. "(self, x: int) -> bool"; empty for classes / declared
+    bases: str = ""  # for classes, e.g. "(BaseModel, Mixin)"; empty otherwise
+    public: bool = True  # part of the module's public API (vs internal / underscore)
 
 
 @dataclass

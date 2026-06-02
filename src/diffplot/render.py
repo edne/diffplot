@@ -98,15 +98,21 @@ def _card_svg(box: layout_mod.CardBox) -> list[str]:
         for sym in card.symbols:
             sym_style = model.STYLE[sym.status]
             base = box.x + 14 + (14 if sym.kind == model.METHOD else 0)  # methods sit under their class
+            # glyph color = diff status; name color = visibility (internal symbols dimmed)
+            name_fill = sym_style.name_fill if sym.public else "#94a3b8"
             for j, text in enumerate(layout_mod.symbol_lines(sym)):
                 sy = box.y + layout_mod.CARD_NAME_AREA + line_no * layout_mod.SYMBOL_ROW_H + 11
                 if j == 0:
-                    x, content = base, f"{sym_style.glyph} {text}"  # status glyph on the first line only
-                else:
-                    x, content = base + 12, text  # continuation lines indented past the glyph
-                lines.append(
-                    _el("text", {"x": x, "y": sy, "font-size": 9.5, "fill": sym_style.name_fill}, content)
-                )
+                    lines.append(
+                        _el("text", {"x": base, "y": sy, "font-size": 9.5, "fill": sym_style.name_fill}, sym_style.glyph)
+                    )
+                    lines.append(
+                        _el("text", {"x": base + 11, "y": sy, "font-size": 9.5, "fill": name_fill}, text)
+                    )
+                else:  # continuation line: no glyph, indented past it
+                    lines.append(
+                        _el("text", {"x": base + 12, "y": sy, "font-size": 9.5, "fill": name_fill}, text)
+                    )
                 line_no += 1
     elif card.note:
         lines.append(

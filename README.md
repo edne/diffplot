@@ -94,6 +94,11 @@ Un `path` può puntare a un **simbolo** dentro un modulo con il selettore `::`:
   `model.Symbol`→`Symbol`, `self`/`cls` tolti dai metodi) più il tipo di ritorno. Le firme
   lunghe **vanno a capo** (niente troncamento) e la card cresce in altezza. Visibile anche
   via `diffplot symbols`.
+- Le classi mostrano le **basi inline** (ereditarietà): `ManifestError(Exception)`
+  (qualificatori rimossi, `object` implicito omesso).
+- **Visibilità API**: i simboli **interni** hanno il nome attenuato (grigio); il
+  "pubblico" è definito da `__all__` se presente, altrimenti dalla convenzione underscore
+  (i dunder come `__init__` contano come pubblici). Il glyph di stato resta colorato.
 - Un modulo con voci-simbolo diventa automaticamente `modify` (o `add` se il file non
   esiste ancora — in tal caso i simboli vanno dichiarati tutti come `add`, col marcatore
   `()` per distinguere funzioni da classi).

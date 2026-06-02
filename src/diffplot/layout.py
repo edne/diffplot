@@ -108,10 +108,10 @@ EMPTY_NOTE = "No Python modules found under the scanned root."
 
 
 def _symbol_label(sym: model.Symbol) -> str:
-    """Display label for a symbol: class → bare name; function → name + signature;
+    """Display label for a symbol: class → name + bases; function → name + signature;
     method → short name (no ``Class.`` prefix, it sits under its class) + signature."""
     if sym.kind == model.CLASS:
-        return sym.qualname
+        return sym.qualname + sym.bases
     short = sym.qualname.rsplit(".", 1)[-1] if sym.kind == model.METHOD else sym.qualname
     return short + (sym.signature or "()")
 
@@ -315,6 +315,9 @@ def compute(diagram: model.Diagram) -> Layout:
     edges = _edges(diagram, card_boxes)
     legend, legend_y = _legend(content_bottom, width, has_impact)
     note_y = legend_y + 30
+    note = NOTE_IMPACT if has_impact else NOTE
+    if any(not s.public for c in containers for card in c.cards for s in card.symbols):
+        note += " Dimmed names = internal symbols."
     return Layout(
         width=width,
         height=note_y + 16,
@@ -323,7 +326,7 @@ def compute(diagram: model.Diagram) -> Layout:
         containers=boxes,
         legend=legend,
         legend_y=legend_y,
-        note=NOTE_IMPACT if has_impact else NOTE,
+        note=note,
         note_y=note_y,
         edges=edges,
     )

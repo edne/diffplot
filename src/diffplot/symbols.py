@@ -56,12 +56,49 @@ def _signature(node: ast.FunctionDef | ast.AsyncFunctionDef, drop_first: bool) -
     return sig
 
 
+def _bases(node: ast.ClassDef) -> str:
+    """Inline base classes (qualifiers stripped, implicit ``object`` dropped)."""
+    names = [_annotation(b) for b in node.bases]
+    names = [n for n in names if n != "object"]
+    return "(" + ", ".join(names) + ")" if names else ""
+
+
+def _dunder_all(tree: ast.Module) -> set[str] | None:
+    """The module's ``__all__`` as a set of names, or None if it has none."""
+    for node in tree.body:
+        if isinstance(node, ast.Assign):
+            targets, value = node.targets, node.value
+        elif isinstance(node, ast.AnnAssign):
+            targets, value = [node.target], node.value
+        else:
+            continue
+        if value is None or not any(isinstance(t, ast.Name) and t.id == "__all__" for t in targets):
+            continue
+        if isinstance(value, (ast.List, ast.Tuple)):
+            return {e.value for e in value.elts if isinstance(e, ast.Constant) and isinstance(e.value, str)}
+    return None
+
+
+def _is_dunder(leaf: str) -> bool:
+    return leaf.startswith("__") and leaf.endswith("__")
+
+
+def is_public(qualname: str, all_names: set[str] | None) -> bool:
+    """Public-API test. Top-level names defer to ``__all__`` when present; methods and
+    the no-``__all__`` case fall back to the underscore convention (dunders are public)."""
+    leaf = qualname.rsplit(".", 1)[-1]
+    is_method = "." in qualname
+    if all_names is not None and not is_method:
+        return qualname in all_names
+    return _is_dunder(leaf) or not leaf.startswith("_")
+
+
 def discover(root: Path, rel_path: str) -> tuple[model.Symbol, ...]:
     """Return the module's top-level functions/classes and one level of methods.
 
-    Every returned symbol has ``status == present`` and a signature (for callables).
-    Ordered by ``qualname``. Raises :class:`SymbolParseError` if the file is not valid
-    Python.
+    Every returned symbol has ``status == present``, a signature (callables), inline
+    bases (classes), and a public/internal flag. Ordered by ``qualname``. Raises
+    :class:`SymbolParseError` if the file is not valid Python.
     """
     path = Path(root) / rel_path
     source = path.read_text(encoding="utf-8")
@@ -70,16 +107,26 @@ def discover(root: Path, rel_path: str) -> tuple[model.Symbol, ...]:
     except SyntaxError as exc:
         raise SymbolParseError(f"cannot parse '{rel_path}': {exc}") from exc
 
+    all_names = _dunder_all(tree)
     found: list[model.Symbol] = []
     for node in tree.body:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            found.append(model.Symbol(node.name, model.FUNCTION, model.PRESENT, _signature(node, False)))
+            found.append(model.Symbol(
+                node.name, model.FUNCTION, model.PRESENT,
+                signature=_signature(node, False), public=is_public(node.name, all_names),
+            ))
         elif isinstance(node, ast.ClassDef):
-            found.append(model.Symbol(node.name, model.CLASS, model.PRESENT))
+            found.append(model.Symbol(
+                node.name, model.CLASS, model.PRESENT,
+                bases=_bases(node), public=is_public(node.name, all_names),
+            ))
             for sub in node.body:
                 if isinstance(sub, (ast.FunctionDef, ast.AsyncFunctionDef)):
                     qual = f"{node.name}.{sub.name}"
-                    found.append(model.Symbol(qual, model.METHOD, model.PRESENT, _signature(sub, True)))
+                    found.append(model.Symbol(
+                        qual, model.METHOD, model.PRESENT,
+                        signature=_signature(sub, True), public=is_public(qual, all_names),
+                    ))
     return tuple(sorted(found, key=lambda s: s.qualname))
 
 

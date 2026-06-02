@@ -228,10 +228,15 @@ def _build_symbols(
 
     for qual, (status, is_callable) in changes.items():
         if qual in discovered:
-            base = discovered[qual]  # reuse the AST-derived kind + signature
-            result[qual] = model.Symbol(base.qualname, base.kind, status, base.signature)
+            base = discovered[qual]  # reuse the AST-derived kind + signature + bases + visibility
+            result[qual] = model.Symbol(
+                base.qualname, base.kind, status, base.signature, base.bases, base.public
+            )
         else:
-            result[qual] = model.Symbol(qual, _declared_kind(qual, is_callable), status)
+            result[qual] = model.Symbol(
+                qual, _declared_kind(qual, is_callable), status,
+                public=symbols.is_public(qual, None),
+            )
 
     if not context:  # keep the class header of any shown method, for context
         for qual in list(result):

@@ -41,9 +41,41 @@ def make(x: pkg.mod.Thing) -> list[helpers.Node]:
     pass
 
 
+def _internal() -> None:
+    pass
+
+
 class Svc:
     def run(self, opts: dict[str, int]) -> None:
         pass
+
+
+class Widget(Svc):
+    pass
+
+
+class Model(pkg.base.Base, Mixin):
+    pass
+
+
+class Plain(object):
+    pass
+'''
+
+API2_SRC = '''\
+__all__ = ["public_fn"]
+
+
+def public_fn():
+    pass
+
+
+def helper_fn():
+    pass
+
+
+def _private():
+    pass
 '''
 
 
@@ -52,6 +84,7 @@ def make_codebase(base: Path) -> Path:
     (base / "pkg" / "__init__.py").write_text("", encoding="utf-8")
     (base / "pkg" / "api.py").write_text(API_SRC, encoding="utf-8")
     (base / "pkg" / "typed.py").write_text(TYPED_SRC, encoding="utf-8")
+    (base / "pkg" / "api2.py").write_text(API2_SRC, encoding="utf-8")
     (base / "pkg" / "broken.py").write_text("def (:\n", encoding="utf-8")
     return base
 
@@ -86,6 +119,23 @@ class DiscoverTests(unittest.TestCase):
         self.assertEqual(by_qual["build"].signature, "(Path, int) -> bool")  # names + defaults dropped
         self.assertEqual(by_qual["make"].signature, "(Thing) -> list[Node]")  # qualifiers stripped
         self.assertEqual(by_qual["Svc.run"].signature, "(dict[str, int]) -> None")  # self dropped
+
+    def test_bases_inline_and_stripped(self):
+        by_qual = {s.qualname: s for s in symbols.discover(self.root, "pkg/typed.py")}
+        self.assertEqual(by_qual["Widget"].bases, "(Svc)")
+        self.assertEqual(by_qual["Model"].bases, "(Base, Mixin)")  # qualifiers stripped
+        self.assertEqual(by_qual["Plain"].bases, "")  # implicit object dropped
+
+    def test_visibility_by_underscore(self):
+        by_qual = {s.qualname: s for s in symbols.discover(self.root, "pkg/typed.py")}
+        self.assertTrue(by_qual["build"].public)
+        self.assertFalse(by_qual["_internal"].public)
+
+    def test_visibility_by_dunder_all(self):
+        by_qual = {s.qualname: s for s in symbols.discover(self.root, "pkg/api2.py")}
+        self.assertTrue(by_qual["public_fn"].public)
+        self.assertFalse(by_qual["helper_fn"].public)  # not listed in __all__
+        self.assertFalse(by_qual["_private"].public)
 
     def test_syntax_error_raises(self):
         with self.assertRaises(symbols.SymbolParseError):
@@ -317,6 +367,10 @@ class SymbolLayoutTests(unittest.TestCase):
             ["g() -> int"],
         )
 
+    def test_class_label_includes_bases(self):
+        sym = model.Symbol("Widget", model.CLASS, model.PRESENT, bases="(Svc)")
+        self.assertEqual(layout._symbol_label(sym), "Widget(Svc)")
+
 
 class SymbolRenderTests(unittest.TestCase):
     def setUp(self):
@@ -341,11 +395,12 @@ class SymbolRenderTests(unittest.TestCase):
         minidom.parseString(self.svg)
 
     def test_symbol_rows_present(self):
-        self.assertIn("~ parse()", self.svg)
-        self.assertIn("− run()", self.svg)  # method: short name (no Class. prefix), self dropped
+        # glyph and label are separate <text> nodes (different colors), so check the labels
+        self.assertIn(">parse()<", self.svg)
+        self.assertIn(">run()<", self.svg)  # method: short name (no Class. prefix), self dropped
 
     def test_class_header_shown_for_changed_method(self):
-        self.assertIn("✓ Client", self.svg)  # header kept so the indented method has context
+        self.assertIn(">Client<", self.svg)  # header kept so the indented method has context
 
     def test_unchanged_siblings_hidden_by_default(self):
         self.assertNotIn("helper()", self.svg)  # present sibling not shown by default
@@ -364,6 +419,17 @@ class SymbolRenderTests(unittest.TestCase):
             )
         )
         self.assertEqual(self.svg, again)
+
+    def test_internal_symbol_dimmed(self):
+        svg = render.render(
+            layout.compute(
+                overlay.build_diagram(
+                    self.root, {"changes": [{"path": "pkg/typed.py::_internal", "status": "modify"}]}
+                )
+            )
+        )
+        self.assertIn('fill="#94a3b8"', svg)  # internal name dimmed
+        self.assertIn("Dimmed names = internal symbols", svg)
 
 
 class SymbolCliTests(unittest.TestCase):
