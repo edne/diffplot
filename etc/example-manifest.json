@@ -1,0 +1,11 @@
+{
+  "title": "diffplot — esempio di modifiche proposte",
+  "subtitle": "diagramma generato da diffplot su sé stesso (src/)",
+  "changes": [
+    {"path": "diffplot/render.py", "status": "modify", "note": "tema configurabile"},
+    {"path": "diffplot/cli.py", "status": "modify", "note": "nuovo sottocomando export"},
+    {"path": "diffplot/theme.py", "status": "add", "note": "palette caricabile da file"},
+    {"path": "exporters/__init__.py", "status": "add", "note": "nuovo package"},
+    {"path": "exporters/png.py", "status": "add", "note": "export PNG via cairosvg"}
+  ]
+}

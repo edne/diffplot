@@ -1,0 +1,135 @@
+"""Command-line interface: ``scan``, ``validate``, ``render``.
+
+Designed so a minimal agent can drive it in two steps: ``diffplot scan ROOT`` to see
+what exists, then ``diffplot render ROOT --manifest changes.json`` to draw the diff.
+
+Exit codes: 0 ok · 1 usage/bad root · 2 manifest/path validation · 3 emitted-SVG
+self-validation failed · 4 I/O error.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from . import layout, overlay, render, scan
+
+EXIT_OK = 0
+EXIT_USAGE = 1
+EXIT_VALIDATION = 2
+EXIT_BAD_SVG = 3
+EXIT_IO = 4
+
+
+def _read_manifest_text(arg: str | None) -> str | None:
+    """Resolve the --manifest argument to text. None=no manifest, '-'=stdin."""
+    if arg is None:
+        return None
+    if arg == "-":
+        return sys.stdin.read()
+    return Path(arg).read_text(encoding="utf-8")
+
+
+def _write(out_arg: str | None, text: str) -> None:
+    if out_arg is None or out_arg == "-":
+        sys.stdout.write(text)
+    else:
+        Path(out_arg).write_text(text, encoding="utf-8")
+
+
+def _emit(messages: list[str], kind: str) -> None:
+    for m in messages:
+        print(f"{kind}: {m}", file=sys.stderr)
+
+
+def _cmd_scan(args: argparse.Namespace) -> int:
+    tree = scan.scan_tree(Path(args.root))
+    _write(args.out, json.dumps(tree, indent=2, ensure_ascii=False, sort_keys=True) + "\n")
+    return EXIT_OK
+
+
+def _load_and_validate(args: argparse.Namespace) -> tuple[Path, dict] | int:
+    """Shared front half of validate/render. Returns (root, manifest) or an exit code."""
+    root = Path(args.root)
+    text = _read_manifest_text(args.manifest)
+    manifest = overlay.load_manifest(text)
+    errors, warnings = overlay.validate(manifest, root)
+    _emit(warnings, "warning")
+    if errors:
+        _emit(errors, "error")
+        return EXIT_VALIDATION
+    return root, manifest
+
+
+def _cmd_validate(args: argparse.Namespace) -> int:
+    result = _load_and_validate(args)
+    if isinstance(result, int):
+        return result
+    print("OK", file=sys.stderr)
+    return EXIT_OK
+
+
+def _cmd_render(args: argparse.Namespace) -> int:
+    result = _load_and_validate(args)
+    if isinstance(result, int):
+        return result
+    root, manifest = result
+    diagram = overlay.build_diagram(root, manifest)
+    lay = layout.compute(diagram)
+    try:
+        svg = render.render(lay, validate=not args.no_validate)
+    except Exception as exc:  # noqa: BLE001 — surface as a clean exit code
+        print(f"error: emitted SVG failed validation: {exc}", file=sys.stderr)
+        return EXIT_BAD_SVG
+    _write(args.out, svg)
+    return EXIT_OK
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="diffplot",
+        description="Deterministic SVG diagrams of proposed changes to a Python codebase.",
+    )
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p_scan = sub.add_parser("scan", help="dump the discovered module tree as JSON")
+    p_scan.add_argument("root", help="codebase root to scan")
+    p_scan.add_argument("--out", help="output file (default: stdout)")
+    p_scan.set_defaults(func=_cmd_scan)
+
+    p_val = sub.add_parser("validate", help="validate a diff manifest against the codebase")
+    p_val.add_argument("root", help="codebase root")
+    p_val.add_argument("--manifest", help="manifest JSON file, or '-' for stdin")
+    p_val.set_defaults(func=_cmd_validate)
+
+    p_render = sub.add_parser("render", help="render the diff diagram as SVG")
+    p_render.add_argument("root", help="codebase root")
+    p_render.add_argument("--manifest", help="manifest JSON file, or '-' for stdin")
+    p_render.add_argument("--out", help="output SVG file (default: stdout)")
+    p_render.add_argument(
+        "--no-validate", action="store_true", help="skip parsing the emitted SVG back as XML"
+    )
+    p_render.set_defaults(func=_cmd_render)
+
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    try:
+        return args.func(args)
+    except overlay.ManifestError as exc:
+        _emit(exc.errors, "error")
+        return EXIT_VALIDATION
+    except NotADirectoryError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_USAGE
+    except (FileNotFoundError, IsADirectoryError, PermissionError, OSError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_IO
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

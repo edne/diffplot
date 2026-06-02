@@ -1,0 +1,89 @@
+"""Core data model: statuses, the visual style table, and the diagram tree.
+
+Everything here is plain data — no I/O, no layout math. ``scan`` and ``overlay`` build
+a :class:`Diagram` out of these types; ``layout`` and ``render`` consume it.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+
+# --- diff statuses -----------------------------------------------------------
+# A node is `present` unless the manifest says otherwise.
+PRESENT = "present"
+ADD = "add"
+REMOVE = "remove"
+MODIFY = "modify"
+
+# Sorted so error messages and any iteration are deterministic.
+VALID_STATUSES = ("add", "modify", "present", "remove")
+
+# --- node kinds --------------------------------------------------------------
+PACKAGE = "package"
+MODULE = "module"
+
+
+@dataclass(frozen=True)
+class Style:
+    """Visual encoding for one diff status (light theme, matches the reference SVGs)."""
+
+    fill: str
+    stroke: str
+    name_fill: str
+    note_fill: str
+    glyph: str
+    dashed: bool
+
+
+# Palette lifted from the advint-face reference SVGs. `−` is U+2212 (minus sign),
+# not a hyphen, so it lines up visually with `+`.
+STYLE: dict[str, Style] = {
+    PRESENT: Style("#cffafe", "#0891b2", "#0f172a", "#475569", "✓", False),
+    ADD: Style("#d1fae5", "#059669", "#065f46", "#047857", "+", False),
+    REMOVE: Style("#fef2f2", "#e11d48", "#9f1239", "#be123c", "−", True),
+    MODIFY: Style("#fffbeb", "#d97706", "#92400e", "#b45309", "~", True),
+}
+
+# Fixed legend order — never derived from data, so the legend is stable.
+LEGEND_ORDER = (PRESENT, ADD, MODIFY, REMOVE)
+
+LEGEND_LABEL = {
+    PRESENT: "present",
+    ADD: "add",
+    MODIFY: "modify",
+    REMOVE: "remove",
+}
+
+
+@dataclass
+class Card:
+    """One module inside a container.
+
+    ``name`` is the display label (relative to the container root, e.g. ``sub/io.py``).
+    ``rel_path`` is the full path from the scan root and is the determinism sort key.
+    """
+
+    name: str
+    rel_path: str
+    status: str
+    note: str = ""
+
+
+@dataclass
+class Container:
+    """One top-level directory (or the synthetic root-modules bucket)."""
+
+    name: str
+    cards: list[Card] = field(default_factory=list)
+    # `status` colors the container border. A container is `add` only when the whole
+    # top-level package is being introduced; otherwise it stays neutral (`present`).
+    status: str = PRESENT
+
+
+@dataclass
+class Diagram:
+    """The whole picture: a title, a subtitle, and the ordered containers."""
+
+    title: str
+    subtitle: str
+    containers: list[Container] = field(default_factory=list)

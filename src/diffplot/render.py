@@ -1,0 +1,196 @@
+"""Serialize a :class:`~diffplot.layout.Layout` to an SVG string.
+
+XML is built with explicit escaping (:mod:`xml.sax.saxutils`) and the finished document
+is validated by parsing it back with :mod:`xml.dom.minidom`, so a malformed result is
+caught before it ever reaches disk. Output is one element per line and fully
+deterministic — no timestamps, no float coordinates.
+"""
+from __future__ import annotations
+
+import xml.dom.minidom as minidom
+from xml.sax.saxutils import escape, quoteattr
+
+from . import layout as layout_mod
+from . import model
+
+FONT = "ui-sans-serif, system-ui, sans-serif"
+
+# Container chrome by status. Present containers are neutral slate; an all-added
+# top-level package gets a solid green border — matching the `add` card style and the
+# legend (dashing is reserved for the modify/remove card statuses, so a dashed
+# container border would imply a convention the legend never explains).
+CONTAINER_CHROME = {
+    model.PRESENT: ("#f8fafc", "#64748b", "#334155", False),
+    model.ADD: ("#f0fdf4", "#059669", "#065f46", False),
+}
+
+NAME_BUDGET = 28  # chars that fit on a card's title line
+NOTE_BUDGET = 38  # chars that fit on a card's note line
+TITLE_BUDGET = 56  # chars on a container header
+
+
+def _attrs(pairs: dict[str, object]) -> str:
+    return "".join(f" {k}={quoteattr(str(v))}" for k, v in pairs.items())
+
+
+def _el(tag: str, pairs: dict[str, object], text: str | None = None) -> str:
+    if text is None:
+        return f"<{tag}{_attrs(pairs)}/>"
+    return f"<{tag}{_attrs(pairs)}>{escape(text)}</{tag}>"
+
+
+def _truncate(text: str, budget: int, keep_tail: bool = False) -> str:
+    if len(text) <= budget:
+        return text
+    if keep_tail:  # preserve the filename end of a path
+        return "…" + text[-(budget - 1) :]
+    return text[: budget - 1] + "…"
+
+
+def _dash(dashed: bool) -> dict[str, object]:
+    return {"stroke-dasharray": "6 4"} if dashed else {}
+
+
+def _card_svg(box: layout_mod.CardBox) -> list[str]:
+    card = box.card
+    style = model.STYLE[card.status]
+    lines = [
+        _el(
+            "rect",
+            {
+                "x": box.x, "y": box.y, "width": box.w, "height": box.h, "rx": 8,
+                "fill": style.fill, "stroke": style.stroke, "stroke-width": 1.4,
+                **_dash(style.dashed),
+            },
+        ),
+        _el(
+            "text",
+            {
+                "x": box.x + 12, "y": box.y + 22, "font-size": 11.5,
+                "font-weight": 700, "fill": style.name_fill,
+            },
+            f"{style.glyph} {_truncate(card.name, NAME_BUDGET, keep_tail=True)}",
+        ),
+    ]
+    if card.note:
+        lines.append(
+            _el(
+                "text",
+                {"x": box.x + 12, "y": box.y + 40, "font-size": 9, "fill": style.note_fill},
+                _truncate(card.note, NOTE_BUDGET),
+            )
+        )
+    return lines
+
+
+def _container_svg(box: layout_mod.ContainerBox) -> list[str]:
+    fill, stroke, title_fill, dashed = CONTAINER_CHROME[box.container.status]
+    label = "(root)" if box.container.name == "." else box.container.name
+    if box.container.status == model.ADD:
+        label = f"+ {label}"
+    lines = [
+        _el(
+            "rect",
+            {
+                "x": box.x, "y": box.y, "width": box.w, "height": box.h, "rx": 11,
+                "fill": fill, "stroke": stroke, "stroke-width": 1.6, **_dash(dashed),
+            },
+        ),
+        _el(
+            "text",
+            {"x": box.x + 16, "y": box.y + 24, "font-size": 13, "font-weight": 700, "fill": title_fill},
+            _truncate(label, TITLE_BUDGET),
+        ),
+    ]
+    for card_box in box.cards:
+        lines.extend(_card_svg(card_box))
+    return lines
+
+
+def _legend_svg(lay: layout_mod.Layout) -> list[str]:
+    lines: list[str] = []
+    for item in lay.legend:
+        style = model.STYLE[item.status]
+        lines.append(
+            _el(
+                "rect",
+                {
+                    "x": item.swatch_x, "y": lay.legend_y - 11, "width": 15, "height": 13,
+                    "rx": 3, "fill": style.fill, "stroke": style.stroke, **_dash(style.dashed),
+                },
+            )
+        )
+        lines.append(
+            _el(
+                "text",
+                {"x": item.label_x, "y": lay.legend_y, "font-size": 11, "fill": "#334155"},
+                f"{style.glyph} {model.LEGEND_LABEL[item.status]}",
+            )
+        )
+    return lines
+
+
+def render(lay: layout_mod.Layout, validate: bool = True) -> str:
+    """Render ``lay`` to an SVG string (trailing newline included).
+
+    With ``validate`` (default) the result is parsed back as XML and any malformity
+    raises before the string is returned.
+    """
+    body: list[str] = [
+        _el(
+            "rect",
+            {"x": 0, "y": 0, "width": lay.width, "height": lay.height, "fill": "#ffffff"},
+        ),
+        _el(
+            "text",
+            {
+                "x": lay.width // 2, "y": 30, "text-anchor": "middle",
+                "font-size": 20, "font-weight": 700, "fill": "#0f172a",
+            },
+            lay.title,
+        ),
+        _el(
+            "text",
+            {
+                "x": lay.width // 2, "y": 50, "text-anchor": "middle",
+                "font-size": 12.5, "fill": "#64748b",
+            },
+            lay.subtitle,
+        ),
+    ]
+    if lay.empty_note:
+        body.append(
+            _el(
+                "text",
+                {
+                    "x": lay.width // 2, "y": layout_mod.TOP_OFFSET + 10,
+                    "text-anchor": "middle", "font-size": 12, "fill": "#94a3b8",
+                },
+                lay.empty_note,
+            )
+        )
+    for box in lay.containers:
+        body.extend(_container_svg(box))
+    body.extend(_legend_svg(lay))
+    body.append(
+        _el(
+            "text",
+            {"x": layout_mod.PAGE_PAD, "y": lay.note_y, "font-size": 10.5, "fill": "#475569"},
+            lay.note,
+        )
+    )
+
+    open_tag = (
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{lay.width}" '
+        f'height="{lay.height}" viewBox="0 0 {lay.width} {lay.height}" '
+        f'font-family={quoteattr(FONT)}>'
+    )
+    svg = "\n".join([open_tag, *(f"  {line}" for line in body), "</svg>"]) + "\n"
+    if validate:
+        validate_svg(svg)  # fail loudly on any construction bug
+    return svg
+
+
+def validate_svg(svg: str) -> None:
+    """Raise if ``svg`` is not well-formed XML."""
+    minidom.parseString(svg)
