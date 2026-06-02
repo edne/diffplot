@@ -129,6 +129,16 @@ di import** (i moduli importati stanno più in alto, chi li importa più in bass
 frecce — disegnate come curve di Bézier — tendono a fluire nella stessa direzione. Con
 `--no-impact` l'ordine torna alfabetico.
 
+Sui moduli **cambiati e impattati** compaiono anche le **metriche**:
+- **fan-in/fan-out** in basso a destra della card (`↓N ↑M`): proprietà di accoppiamento del
+  modulo (↓ = quanti moduli lo importano, ↑ = quanti ne importa).
+- **dimensione (LOC)** alla granularità del cambiamento: il **totale del modulo** in basso
+  a sinistra sulle card non espanse; la **taglia del singolo simbolo** (numerino a destra
+  della riga) sulle card espanse. Il numero dei **simboli più grandi** è in grassetto, così
+  i cambiamenti corposi saltano all'occhio.
+
+Le metriche derivano dal grafo, quindi seguono `--no-impact`.
+
 L'analisi è automatica quando c'è un manifest; usa `--no-impact` per il diff "piatto".
 Per ispezionare il grafo a parte:
 

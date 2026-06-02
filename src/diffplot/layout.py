@@ -27,8 +27,8 @@ LEGEND_H = 60
 CARD_NAME_AREA = 30  # space above the first symbol row, for the module name
 SYMBOL_ROW_H = 16
 CARD_BOTTOM_PAD = 12
-SYMBOL_WRAP = 34  # chars per symbol line before wrapping (functions)
-SYMBOL_WRAP_METHOD = 30  # methods are indented, so slightly less room
+SYMBOL_WRAP = 28  # chars per symbol line before wrapping (room kept on the right for LOC)
+SYMBOL_WRAP_METHOD = 24  # methods are indented, so slightly less room
 
 # All containers share this width so canvas packing uses a uniform column grid.
 CONTAINER_W = CARD_COLS * CARD_W + (CARD_COLS - 1) * CARD_GAP + 2 * CONTAINER_PAD  # 472
@@ -174,11 +174,13 @@ def symbol_lines(sym: model.Symbol) -> list[str]:
 
 def _card_height(card: model.Card) -> int:
     """A plain module card is fixed height; an expanded one grows with its (wrapped)
-    symbol rows. Never shorter than a plain card."""
+    symbol rows. Never shorter than a plain card. Expanded cards reserve an extra row for
+    the metrics line; plain cards already have room for it."""
     if not card.symbols:
         return CARD_H
     total_lines = sum(len(symbol_lines(s)) for s in card.symbols)
-    return max(CARD_H, CARD_NAME_AREA + total_lines * SYMBOL_ROW_H + CARD_BOTTOM_PAD)
+    extra = SYMBOL_ROW_H if card.metrics else 0
+    return max(CARD_H, CARD_NAME_AREA + total_lines * SYMBOL_ROW_H + extra + CARD_BOTTOM_PAD)
 
 
 def _rows(cards: list[model.Card]) -> list[list[model.Card]]:
@@ -318,6 +320,8 @@ def compute(diagram: model.Diagram) -> Layout:
     note = NOTE_IMPACT if has_impact else NOTE
     if any(not s.public for c in containers for card in c.cards for s in card.symbols):
         note += " Dimmed names = internal symbols."
+    if any(card.metrics for c in containers for card in c.cards):
+        note += " LOC = size (per module, or per symbol when expanded) · ↓ imported-by ↑ imports."
     return Layout(
         width=width,
         height=note_y + 16,

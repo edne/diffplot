@@ -131,6 +131,12 @@ class DiscoverTests(unittest.TestCase):
         self.assertTrue(by_qual["build"].public)
         self.assertFalse(by_qual["_internal"].public)
 
+    def test_symbol_loc(self):
+        by_qual = {s.qualname: s for s in symbols.discover(self.root, "pkg/api.py")}
+        self.assertEqual(by_qual["Client.run"].loc, 2)  # def + body line
+        self.assertEqual(by_qual["parse"].loc, 2)
+        self.assertGreaterEqual(by_qual["Client"].loc, 5)  # whole class span
+
     def test_visibility_by_dunder_all(self):
         by_qual = {s.qualname: s for s in symbols.discover(self.root, "pkg/api2.py")}
         self.assertTrue(by_qual["public_fn"].public)
@@ -273,6 +279,13 @@ class SymbolBuildTests(unittest.TestCase):
         self.assertEqual(set(by_qual), {"Client", "Client.run"})
         self.assertEqual(by_qual["Client"].status, model.PRESENT)
         self.assertEqual(by_qual["Client.run"].status, model.MODIFY)
+
+    def test_changed_symbol_carries_loc(self):
+        d = overlay.build_diagram(
+            self.root, {"changes": [{"path": "pkg/api.py::parse", "status": "modify"}]}
+        )
+        by_qual = {s.qualname: s for s in self._card(d, "pkg/api.py").symbols}
+        self.assertEqual(by_qual["parse"].loc, 2)
 
     def test_all_symbols_keeps_siblings(self):
         d = overlay.build_diagram(
@@ -419,6 +432,30 @@ class SymbolRenderTests(unittest.TestCase):
             )
         )
         self.assertEqual(self.svg, again)
+
+    def test_expanded_uses_per_symbol_loc(self):
+        # expanded card: no module-total LOC badge, but module fan-in/out still shown
+        self.assertNotIn("LOC</text>", self.svg)  # the "N LOC" badge (note text mentions LOC harmlessly)
+        self.assertIn("↓0 ↑0", self.svg)
+        self.assertNotIn('stroke-width="2.8"', self.svg)  # hub border removed
+
+    def test_large_symbol_loc_bold(self):
+        # a module with a big function: its LOC number is bold, small ones are not
+        src = "def big():\n" + "    x = 1\n" * 40 + "\n\ndef small():\n    pass\n"
+        (self.root / "pkg" / "sized.py").write_text(src, encoding="utf-8")
+        svg = render.render(
+            layout.compute(
+                overlay.build_diagram(
+                    self.root,
+                    {"changes": [
+                        {"path": "pkg/sized.py::big", "status": "modify"},
+                        {"path": "pkg/sized.py::small", "status": "modify"},
+                    ]},
+                )
+            )
+        )
+        self.assertIn('fill="#475569" font-weight="700">41</text>', svg)  # big() bold
+        self.assertIn('fill="#94a3b8">2</text>', svg)  # small() not bold
 
     def test_internal_symbol_dimmed(self):
         svg = render.render(

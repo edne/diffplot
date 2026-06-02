@@ -1,49 +1,64 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="666" viewBox="0 0 1000 666" font-family="ui-sans-serif, system-ui, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="730" viewBox="0 0 1000 730" font-family="ui-sans-serif, system-ui, sans-serif">
   <defs><marker id="imp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/></marker><marker id="dng" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#e11d48"/></marker></defs>
-  <rect x="0" y="0" width="1000" height="666" fill="#ffffff"/>
+  <rect x="0" y="0" width="1000" height="730" fill="#ffffff"/>
   <text x="500" y="30" text-anchor="middle" font-size="20" font-weight="700" fill="#0f172a">diffplot — esempio di modifiche proposte</text>
   <text x="500" y="50" text-anchor="middle" font-size="12.5" fill="#64748b">diff a granularità mista: moduli e simboli (classi/funzioni/metodi)</text>
-  <rect x="24" y="78" width="464" height="514" rx="11" fill="#f8fafc" stroke="#64748b" stroke-width="1.6"/>
+  <rect x="24" y="78" width="464" height="578" rx="11" fill="#f8fafc" stroke="#64748b" stroke-width="1.6"/>
   <text x="40" y="102" font-size="13" font-weight="700" fill="#334155">diffplot</text>
   <rect x="36" y="116" width="216" height="68" rx="8" fill="#cffafe" stroke="#0891b2" stroke-width="1.4"/>
   <text x="48" y="138" font-size="11.5" font-weight="700" fill="#0f172a">✓ __init__.py</text>
   <rect x="260" y="116" width="216" height="68" rx="8" fill="#cffafe" stroke="#0891b2" stroke-width="1.4"/>
   <text x="272" y="138" font-size="11.5" font-weight="700" fill="#0f172a">✓ model.py</text>
-  <rect x="36" y="192" width="216" height="106" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="1.4" stroke-dasharray="6 4"/>
+  <rect x="36" y="192" width="216" height="138" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="1.4" stroke-dasharray="6 4"/>
   <text x="48" y="214" font-size="11.5" font-weight="700" fill="#92400e">~ scan.py</text>
   <text x="50" y="233" font-size="9.5" fill="#9f1239">−</text>
-  <text x="61" y="233" font-size="9.5" fill="#9f1239">module_exists(Path, str) -&gt; bool</text>
-  <text x="50" y="249" font-size="9.5" fill="#92400e">~</text>
-  <text x="61" y="249" font-size="9.5" fill="#92400e">scan_modules(Path)</text>
-  <text x="62" y="265" font-size="9.5" fill="#92400e">-&gt; tuple[str, ...]</text>
-  <text x="50" y="281" font-size="9.5" fill="#065f46">+</text>
-  <text x="61" y="281" font-size="9.5" fill="#065f46">scan_packages()</text>
+  <text x="61" y="233" font-size="9.5" fill="#9f1239">module_exists(Path, str)</text>
+  <text x="240" y="233" text-anchor="end" font-size="8.5" fill="#94a3b8">7</text>
+  <text x="62" y="249" font-size="9.5" fill="#9f1239">-&gt; bool</text>
+  <text x="50" y="265" font-size="9.5" fill="#92400e">~</text>
+  <text x="61" y="265" font-size="9.5" fill="#92400e">scan_modules(Path)</text>
+  <text x="240" y="265" text-anchor="end" font-size="8.5" fill="#94a3b8">16</text>
+  <text x="62" y="281" font-size="9.5" fill="#92400e">-&gt; tuple[str, ...]</text>
+  <text x="50" y="297" font-size="9.5" fill="#065f46">+</text>
+  <text x="61" y="297" font-size="9.5" fill="#065f46">scan_packages()</text>
+  <text x="240" y="320" text-anchor="end" font-size="8.5" fill="#64748b">↓3 ↑0</text>
   <rect x="260" y="192" width="216" height="68" rx="8" fill="#d1fae5" stroke="#059669" stroke-width="1.4"/>
   <text x="272" y="214" font-size="11.5" font-weight="700" fill="#065f46">+ theme.py</text>
   <text x="272" y="232" font-size="9" fill="#047857">palette caricabile da file</text>
-  <rect x="36" y="306" width="216" height="68" rx="8" fill="#cffafe" stroke="#0891b2" stroke-width="1.4"/>
-  <text x="48" y="328" font-size="11.5" font-weight="700" fill="#0f172a">✓ imports.py</text>
-  <text x="244" y="324" text-anchor="end" font-size="12" fill="#475569">↯</text>
-  <rect x="260" y="306" width="216" height="68" rx="8" fill="#cffafe" stroke="#0891b2" stroke-width="1.4"/>
-  <text x="272" y="328" font-size="11.5" font-weight="700" fill="#0f172a">✓ layout.py</text>
-  <rect x="36" y="382" width="216" height="68" rx="8" fill="#cffafe" stroke="#0891b2" stroke-width="1.4"/>
-  <text x="48" y="404" font-size="11.5" font-weight="700" fill="#0f172a">✓ symbols.py</text>
-  <rect x="260" y="382" width="216" height="122" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="1.4" stroke-dasharray="6 4"/>
-  <text x="272" y="404" font-size="11.5" font-weight="700" fill="#92400e">~ overlay.py</text>
-  <text x="274" y="423" font-size="9.5" fill="#92400e">~</text>
-  <text x="285" y="423" font-size="9.5" fill="#92400e">ManifestError(Exception)</text>
-  <text x="288" y="439" font-size="9.5" fill="#92400e">~</text>
-  <text x="299" y="439" font-size="9.5" fill="#92400e">__init__(list[str])</text>
+  <rect x="36" y="338" width="216" height="68" rx="8" fill="#cffafe" stroke="#0891b2" stroke-width="1.4"/>
+  <text x="48" y="360" font-size="11.5" font-weight="700" fill="#0f172a">✓ imports.py</text>
+  <text x="244" y="356" text-anchor="end" font-size="12" fill="#475569">↯</text>
+  <text x="48" y="396" font-size="8.5" fill="#64748b">137 LOC</text>
+  <text x="240" y="396" text-anchor="end" font-size="8.5" fill="#64748b">↓2 ↑1</text>
+  <rect x="260" y="338" width="216" height="68" rx="8" fill="#cffafe" stroke="#0891b2" stroke-width="1.4"/>
+  <text x="272" y="360" font-size="11.5" font-weight="700" fill="#0f172a">✓ layout.py</text>
+  <rect x="36" y="414" width="216" height="68" rx="8" fill="#cffafe" stroke="#0891b2" stroke-width="1.4"/>
+  <text x="48" y="436" font-size="11.5" font-weight="700" fill="#0f172a">✓ symbols.py</text>
+  <rect x="260" y="414" width="216" height="154" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="1.4" stroke-dasharray="6 4"/>
+  <text x="272" y="436" font-size="11.5" font-weight="700" fill="#92400e">~ overlay.py</text>
   <text x="274" y="455" font-size="9.5" fill="#92400e">~</text>
-  <text x="285" y="455" font-size="9.5" fill="#94a3b8">_build_symbols(Path, str, bool,</text>
-  <text x="286" y="471" font-size="9.5" fill="#94a3b8">dict[str, tuple[str, bool]], bool)</text>
-  <text x="286" y="487" font-size="9.5" fill="#94a3b8">-&gt; list[Symbol]</text>
-  <rect x="36" y="512" width="216" height="68" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="1.4" stroke-dasharray="6 4"/>
-  <text x="48" y="534" font-size="11.5" font-weight="700" fill="#92400e">~ render.py</text>
-  <text x="48" y="552" font-size="9" fill="#b45309">tema configurabile</text>
-  <rect x="260" y="512" width="216" height="68" rx="8" fill="#cffafe" stroke="#0891b2" stroke-width="1.4"/>
-  <text x="272" y="534" font-size="11.5" font-weight="700" fill="#0f172a">✓ cli.py</text>
-  <text x="468" y="530" text-anchor="end" font-size="12" fill="#475569">↯</text>
+  <text x="285" y="455" font-size="9.5" fill="#92400e">ManifestError(Exception)</text>
+  <text x="464" y="455" text-anchor="end" font-size="8.5" fill="#94a3b8">9</text>
+  <text x="288" y="471" font-size="9.5" fill="#92400e">~</text>
+  <text x="299" y="471" font-size="9.5" fill="#92400e">__init__(list[str])</text>
+  <text x="464" y="471" text-anchor="end" font-size="8.5" fill="#94a3b8">3</text>
+  <text x="274" y="487" font-size="9.5" fill="#92400e">~</text>
+  <text x="285" y="487" font-size="9.5" fill="#94a3b8">_build_symbols(Path, str,</text>
+  <text x="464" y="487" text-anchor="end" font-size="8.5" fill="#475569" font-weight="700">31</text>
+  <text x="286" y="503" font-size="9.5" fill="#94a3b8">bool,</text>
+  <text x="286" y="519" font-size="9.5" fill="#94a3b8">dict[str, tuple[str, bool]],</text>
+  <text x="286" y="535" font-size="9.5" fill="#94a3b8">bool) -&gt; list[Symbol]</text>
+  <text x="464" y="558" text-anchor="end" font-size="8.5" fill="#64748b">↓1 ↑4</text>
+  <rect x="36" y="576" width="216" height="68" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="1.4" stroke-dasharray="6 4"/>
+  <text x="48" y="598" font-size="11.5" font-weight="700" fill="#92400e">~ render.py</text>
+  <text x="48" y="616" font-size="9" fill="#b45309">tema configurabile</text>
+  <text x="48" y="634" font-size="8.5" fill="#64748b">304 LOC</text>
+  <text x="240" y="634" text-anchor="end" font-size="8.5" fill="#64748b">↓1 ↑2</text>
+  <rect x="260" y="576" width="216" height="68" rx="8" fill="#cffafe" stroke="#0891b2" stroke-width="1.4"/>
+  <text x="272" y="598" font-size="11.5" font-weight="700" fill="#0f172a">✓ cli.py</text>
+  <text x="468" y="594" text-anchor="end" font-size="12" fill="#475569">↯</text>
+  <text x="272" y="634" font-size="8.5" fill="#64748b">215 LOC</text>
+  <text x="464" y="634" text-anchor="end" font-size="8.5" fill="#64748b">↓0 ↑7</text>
   <rect x="512" y="78" width="464" height="118" rx="11" fill="#f0fdf4" stroke="#059669" stroke-width="1.6"/>
   <text x="528" y="102" font-size="13" font-weight="700" fill="#065f46">+ exporters</text>
   <rect x="524" y="116" width="216" height="68" rx="8" fill="#d1fae5" stroke="#059669" stroke-width="1.4"/>
@@ -52,20 +67,20 @@
   <rect x="748" y="116" width="216" height="68" rx="8" fill="#d1fae5" stroke="#059669" stroke-width="1.4"/>
   <text x="760" y="138" font-size="11.5" font-weight="700" fill="#065f46">+ png.py</text>
   <text x="760" y="156" font-size="9" fill="#047857">export PNG</text>
-  <path d="M 368 512 C 368 507 368 508 368 497" fill="none" stroke="#94a3b8" stroke-width="1.3" stroke-dasharray="5 3" marker-end="url(#imp)"/>
-  <path d="M 260 546 C 255 546 256 546 245 546" fill="none" stroke="#94a3b8" stroke-width="1.3" stroke-dasharray="5 3" marker-end="url(#imp)"/>
-  <path d="M 342 512 C 342 462 183 348 183 291" fill="none" stroke="#94a3b8" stroke-width="1.3" stroke-dasharray="5 3" marker-end="url(#imp)"/>
-  <path d="M 144 306 C 144 301 144 302 144 291" fill="none" stroke="#94a3b8" stroke-width="1.3" stroke-dasharray="5 3" marker-end="url(#imp)"/>
-  <path d="M 298 382 C 298 332 203 348 203 291" fill="none" stroke="#94a3b8" stroke-width="1.3" stroke-dasharray="5 3" marker-end="url(#imp)"/>
-  <rect x="24" y="609" width="15" height="13" rx="3" fill="#cffafe" stroke="#0891b2"/>
-  <text x="45" y="620" font-size="11" fill="#334155">✓ present</text>
-  <rect x="214" y="609" width="15" height="13" rx="3" fill="#d1fae5" stroke="#059669"/>
-  <text x="235" y="620" font-size="11" fill="#334155">+ add</text>
-  <rect x="404" y="609" width="15" height="13" rx="3" fill="#fffbeb" stroke="#d97706" stroke-dasharray="6 4"/>
-  <text x="425" y="620" font-size="11" fill="#334155">~ modify</text>
-  <rect x="594" y="609" width="15" height="13" rx="3" fill="#fef2f2" stroke="#e11d48" stroke-dasharray="6 4"/>
-  <text x="615" y="620" font-size="11" fill="#334155">− remove</text>
-  <text x="784" y="620" font-size="11" font-weight="700" fill="#475569">↯</text>
-  <text x="805" y="620" font-size="11" fill="#334155">impatto import</text>
-  <text x="24" y="650" font-size="10.5" fill="#475569">Card color = diff status. ↯ = module impacted by an import toward a changed module (solid = direct, faint = transitive); arrow = import toward a changed module. Dimmed names = internal symbols.</text>
+  <path d="M 368 576 C 368 571 368 572 368 561" fill="none" stroke="#94a3b8" stroke-width="1.3" stroke-dasharray="5 3" marker-end="url(#imp)"/>
+  <path d="M 260 610 C 255 610 256 610 245 610" fill="none" stroke="#94a3b8" stroke-width="1.3" stroke-dasharray="5 3" marker-end="url(#imp)"/>
+  <path d="M 346 576 C 346 526 188 380 188 323" fill="none" stroke="#94a3b8" stroke-width="1.3" stroke-dasharray="5 3" marker-end="url(#imp)"/>
+  <path d="M 144 338 C 144 333 144 334 144 323" fill="none" stroke="#94a3b8" stroke-width="1.3" stroke-dasharray="5 3" marker-end="url(#imp)"/>
+  <path d="M 293 414 C 293 367 211 376 211 323" fill="none" stroke="#94a3b8" stroke-width="1.3" stroke-dasharray="5 3" marker-end="url(#imp)"/>
+  <rect x="24" y="673" width="15" height="13" rx="3" fill="#cffafe" stroke="#0891b2"/>
+  <text x="45" y="684" font-size="11" fill="#334155">✓ present</text>
+  <rect x="214" y="673" width="15" height="13" rx="3" fill="#d1fae5" stroke="#059669"/>
+  <text x="235" y="684" font-size="11" fill="#334155">+ add</text>
+  <rect x="404" y="673" width="15" height="13" rx="3" fill="#fffbeb" stroke="#d97706" stroke-dasharray="6 4"/>
+  <text x="425" y="684" font-size="11" fill="#334155">~ modify</text>
+  <rect x="594" y="673" width="15" height="13" rx="3" fill="#fef2f2" stroke="#e11d48" stroke-dasharray="6 4"/>
+  <text x="615" y="684" font-size="11" fill="#334155">− remove</text>
+  <text x="784" y="684" font-size="11" font-weight="700" fill="#475569">↯</text>
+  <text x="805" y="684" font-size="11" fill="#334155">impatto import</text>
+  <text x="24" y="714" font-size="10.5" fill="#475569">Card color = diff status. ↯ = module impacted by an import toward a changed module (solid = direct, faint = transitive); arrow = import toward a changed module. Dimmed names = internal symbols. LOC = size (per module, or per symbol when expanded) · ↓ imported-by ↑ imports.</text>
 </svg>

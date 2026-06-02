@@ -61,7 +61,7 @@ def _dash(dashed: bool) -> dict[str, object]:
     return {"stroke-dasharray": "6 4"} if dashed else {}
 
 
-def _card_svg(box: layout_mod.CardBox) -> list[str]:
+def _card_svg(box: layout_mod.CardBox, loc_bold_cut: int | None) -> list[str]:
     card = box.card
     style = model.STYLE[card.status]
     lines = [
@@ -109,6 +109,15 @@ def _card_svg(box: layout_mod.CardBox) -> list[str]:
                     lines.append(
                         _el("text", {"x": base + 11, "y": sy, "font-size": 9.5, "fill": name_fill}, text)
                     )
+                    if card.metrics and sym.loc:  # per-symbol size, right-aligned
+                        big = loc_bold_cut is not None and sym.loc >= loc_bold_cut
+                        attrs = {
+                            "x": box.x + box.w - 12, "y": sy, "text-anchor": "end",
+                            "font-size": 8.5, "fill": "#475569" if big else "#94a3b8",
+                        }
+                        if big:  # the larger changed symbols stand out
+                            attrs["font-weight"] = 700
+                        lines.append(_el("text", attrs, str(sym.loc)))
                 else:  # continuation line: no glyph, indented past it
                     lines.append(
                         _el("text", {"x": base + 12, "y": sy, "font-size": 9.5, "fill": name_fill}, text)
@@ -122,10 +131,27 @@ def _card_svg(box: layout_mod.CardBox) -> list[str]:
                 _truncate(card.note, NOTE_BUDGET),
             )
         )
+    if card.metrics:  # module coupling bottom-right; module LOC bottom-left only when not expanded
+        my = box.y + box.h - 10
+        if not card.symbols:  # expanded cards show LOC per symbol instead
+            lines.append(
+                _el(
+                    "text",
+                    {"x": box.x + 12, "y": my, "font-size": 8.5, "fill": "#64748b"},
+                    f"{card.loc} LOC",
+                )
+            )
+        lines.append(
+            _el(
+                "text",
+                {"x": box.x + box.w - 12, "y": my, "text-anchor": "end", "font-size": 8.5, "fill": "#64748b"},
+                f"↓{card.fan_in} ↑{card.fan_out}",
+            )
+        )
     return lines
 
 
-def _container_svg(box: layout_mod.ContainerBox) -> list[str]:
+def _container_svg(box: layout_mod.ContainerBox, loc_bold_cut: int | None) -> list[str]:
     fill, stroke, title_fill, dashed = CONTAINER_CHROME[box.container.status]
     label = "(root)" if box.container.name == "." else box.container.name
     if box.container.status == model.ADD:
@@ -145,7 +171,7 @@ def _container_svg(box: layout_mod.ContainerBox) -> list[str]:
         ),
     ]
     for card_box in box.cards:
-        lines.extend(_card_svg(card_box))
+        lines.extend(_card_svg(card_box, loc_bold_cut))
     return lines
 
 
@@ -244,8 +270,13 @@ def render(lay: layout_mod.Layout, validate: bool = True) -> str:
                 lay.empty_note,
             )
         )
+    # bold the LOC of the larger changed symbols (≥60% of the largest shown, min 20)
+    sym_locs = [s.loc for box in lay.containers for cb in box.cards for s in cb.card.symbols if s.loc]
+    max_loc = max(sym_locs, default=0)
+    loc_bold_cut = max(20, -(-max_loc * 3 // 5)) if max_loc else None
+
     for box in lay.containers:
-        body.extend(_container_svg(box))
+        body.extend(_container_svg(box, loc_bold_cut))
     for edge in lay.edges:  # arrows on top of cards so the heads stay visible
         body.append(_edge_svg(edge))
     body.extend(_legend_svg(lay))

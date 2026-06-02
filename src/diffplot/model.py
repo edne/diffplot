@@ -76,6 +76,7 @@ class Symbol:
     signature: str = ""  # e.g. "(self, x: int) -> bool"; empty for classes / declared
     bases: str = ""  # for classes, e.g. "(BaseModel, Mixin)"; empty otherwise
     public: bool = True  # part of the module's public API (vs internal / underscore)
+    loc: int = 0  # lines of code (AST span); 0 for declared symbols (no source)
 
 
 @dataclass
@@ -95,6 +96,11 @@ class Card:
     symbols: list[Symbol] = field(default_factory=list)
     # 0 = not impacted; 1 = direct importer of a changed module; >=2 = transitive.
     impact: int = 0
+    # Quantitative metrics (shown only on changed/impacted modules).
+    metrics: bool = False  # whether to render the metrics line
+    fan_in: int = 0  # internal modules importing this one
+    fan_out: int = 0  # internal modules this one imports
+    loc: int = 0  # physical lines of code
 
 
 @dataclass

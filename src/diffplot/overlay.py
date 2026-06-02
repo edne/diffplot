@@ -228,9 +228,9 @@ def _build_symbols(
 
     for qual, (status, is_callable) in changes.items():
         if qual in discovered:
-            base = discovered[qual]  # reuse the AST-derived kind + signature + bases + visibility
+            base = discovered[qual]  # reuse the AST-derived kind + signature + bases + visibility + loc
             result[qual] = model.Symbol(
-                base.qualname, base.kind, status, base.signature, base.bases, base.public
+                base.qualname, base.kind, status, base.signature, base.bases, base.public, base.loc
             )
         else:
             result[qual] = model.Symbol(
@@ -365,10 +365,18 @@ def _order_cards(cards: list[model.Card], graph: imports_mod.Graph | None) -> li
     return sorted(cards, key=lambda c: (level[c.rel_path], c.rel_path))
 
 
+def _module_loc(root: Path, rel: str) -> int:
+    try:
+        return len((Path(root) / rel).read_text(encoding="utf-8").splitlines())
+    except OSError:
+        return 0
+
+
 def _apply_impact(
     root: Path, diagram: model.Diagram, graph: imports_mod.Graph | None
 ) -> None:
-    """Tag impacted cards and populate 1-hop import arrows toward changed modules."""
+    """Tag impacted cards, add 1-hop import arrows, and attach quantitative metrics
+    (fan-in/out, module LOC) to changed and impacted modules."""
     cards = {c.rel_path: c for cont in diagram.containers for c in cont.cards}
     changed = {rel for rel, c in cards.items() if c.status in (model.MODIFY, model.REMOVE)}
     if not changed:
@@ -387,3 +395,17 @@ def _apply_impact(
         kind = "dangling" if (dep in removed and importer not in removed) else "import"
         edges.append((importer, dep, kind))
     diagram.edges = edges
+
+    # --- metrics: fan-in / fan-out / LOC, on changed & impacted modules only ---
+    indeg: dict[str, int] = {}
+    outdeg: dict[str, int] = {}
+    for importer, dep in g.edges:
+        outdeg[importer] = outdeg.get(importer, 0) + 1
+        indeg[dep] = indeg.get(dep, 0) + 1
+
+    for rel, card in cards.items():
+        if card.status in (model.MODIFY, model.REMOVE) or card.impact > 0:
+            card.metrics = True
+            card.fan_in = indeg.get(rel, 0)
+            card.fan_out = outdeg.get(rel, 0)
+            card.loc = _module_loc(root, rel)

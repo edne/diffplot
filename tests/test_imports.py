@@ -148,6 +148,26 @@ class BuildImpactTests(unittest.TestCase):
         kinds = {kind for _, _, kind in d.edges}
         self.assertEqual(kinds, {"dangling"})
 
+    def test_metrics_on_changed_and_impacted(self):
+        core = self._card("pkg/core.py")  # changed
+        self.assertTrue(core.metrics)
+        self.assertEqual(core.fan_in, 3)  # util, api, sub/io import core
+        self.assertEqual(core.fan_out, 0)
+        self.assertEqual(core.loc, 2)  # "def f():\n    pass\n"
+        util = self._card("pkg/util.py")  # impacted
+        self.assertTrue(util.metrics)
+        self.assertEqual(util.fan_out, 1)
+
+    def test_no_metrics_on_unrelated(self):
+        init = self._card("pkg/__init__.py")
+        self.assertFalse(init.metrics)  # neither changed nor impacted
+
+    def test_no_metrics_without_impact(self):
+        d = overlay.build_diagram(
+            self.root, {"changes": [{"path": "pkg/core.py", "status": "modify"}]}, compute_impact=False
+        )
+        self.assertTrue(all(not c.metrics for cont in d.containers for c in cont.cards))
+
 
 class ImpactRenderTests(unittest.TestCase):
     def setUp(self):

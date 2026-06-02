@@ -56,6 +56,12 @@ def _signature(node: ast.FunctionDef | ast.AsyncFunctionDef, drop_first: bool) -
     return sig
 
 
+def _span(node: ast.AST) -> int:
+    """Lines of code covered by a definition (its AST line span)."""
+    end = getattr(node, "end_lineno", None) or getattr(node, "lineno", 0)
+    return end - node.lineno + 1  # type: ignore[attr-defined]
+
+
 def _bases(node: ast.ClassDef) -> str:
     """Inline base classes (qualifiers stripped, implicit ``object`` dropped)."""
     names = [_annotation(b) for b in node.bases]
@@ -114,11 +120,12 @@ def discover(root: Path, rel_path: str) -> tuple[model.Symbol, ...]:
             found.append(model.Symbol(
                 node.name, model.FUNCTION, model.PRESENT,
                 signature=_signature(node, False), public=is_public(node.name, all_names),
+                loc=_span(node),
             ))
         elif isinstance(node, ast.ClassDef):
             found.append(model.Symbol(
                 node.name, model.CLASS, model.PRESENT,
-                bases=_bases(node), public=is_public(node.name, all_names),
+                bases=_bases(node), public=is_public(node.name, all_names), loc=_span(node),
             ))
             for sub in node.body:
                 if isinstance(sub, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -126,6 +133,7 @@ def discover(root: Path, rel_path: str) -> tuple[model.Symbol, ...]:
                     found.append(model.Symbol(
                         qual, model.METHOD, model.PRESENT,
                         signature=_signature(sub, True), public=is_public(qual, all_names),
+                        loc=_span(sub),
                     ))
     return tuple(sorted(found, key=lambda s: s.qualname))
 
