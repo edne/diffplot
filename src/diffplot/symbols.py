@@ -100,14 +100,19 @@ def is_public(qualname: str, all_names: set[str] | None) -> bool:
 
 
 def discover(root: Path, rel_path: str) -> tuple[model.Symbol, ...]:
-    """Return the module's top-level functions/classes and one level of methods.
+    """Discover the symbols of a module on disk. See :func:`discover_source`."""
+    source = (Path(root) / rel_path).read_text(encoding="utf-8")
+    return discover_source(source, rel_path)
+
+
+def discover_source(source: str, rel_path: str) -> tuple[model.Symbol, ...]:
+    """Return the source's top-level functions/classes and one level of methods.
 
     Every returned symbol has ``status == present``, a signature (callables), inline
     bases (classes), and a public/internal flag. Ordered by ``qualname``. Raises
-    :class:`SymbolParseError` if the file is not valid Python.
+    :class:`SymbolParseError` if the source is not valid Python. ``rel_path`` is used only
+    for error messages, so reconstructed in-memory sources work too.
     """
-    path = Path(root) / rel_path
-    source = path.read_text(encoding="utf-8")
     try:
         tree = ast.parse(source)
     except SyntaxError as exc:
@@ -136,6 +141,33 @@ def discover(root: Path, rel_path: str) -> tuple[model.Symbol, ...]:
                         loc=_span(sub),
                     ))
     return tuple(sorted(found, key=lambda s: s.qualname))
+
+
+def fingerprints(source: str, rel_path: str) -> dict[str, str]:
+    """Map each symbol's qualname to a structural fingerprint (line-independent).
+
+    A symbol counts as *modified* between two versions iff its fingerprint changes, so
+    pure line shifts / reformatting are ignored. A class fingerprint covers only its
+    bases + decorators (method bodies are tracked under the methods' own qualnames), so a
+    change inside one method does not mark the whole class modified. Raises
+    :class:`SymbolParseError` on invalid Python.
+    """
+    try:
+        tree = ast.parse(source)
+    except SyntaxError as exc:
+        raise SymbolParseError(f"cannot parse '{rel_path}': {exc}") from exc
+
+    out: dict[str, str] = {}
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            out[node.name] = ast.dump(node)
+        elif isinstance(node, ast.ClassDef):
+            decorators = ",".join(ast.dump(d) for d in node.decorator_list)
+            out[node.name] = f"bases:{_bases(node)}|dec:{decorators}"
+            for sub in node.body:
+                if isinstance(sub, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    out[f"{node.name}.{sub.name}"] = ast.dump(sub)
+    return out
 
 
 def has_selector(sel: str) -> bool:

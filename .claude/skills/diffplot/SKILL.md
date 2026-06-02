@@ -34,6 +34,12 @@ discovery, layout, the import-graph analysis, rendering and validation.
    - `diffplot render ROOT --manifest changes.json --out diff.svg`
    - Manifest can be stdin (`--manifest -`); SVG goes to stdout if `--out` is omitted.
 
+4. **Or skip the manifest — read a git diff directly** (when a diff already exists):
+   - `git diff | diffplot render ROOT --diff -` derives the change-set from a unified diff.
+   - ROOT on disk is taken as the post-change tree; the pre-change side is reconstructed in
+     memory. Symbols added/removed/modified are detected automatically. Mutually exclusive
+     with `--manifest`.
+
 ## What it draws automatically
 
 - Modules grouped by directory; expanded cards for modules with symbol-level changes

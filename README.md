@@ -180,6 +180,38 @@ diffplot imports src --manifest changes.json   # + impacted modules (with level)
 Stated limits: dynamic imports (`importlib`) are invisible; `import *` resolves to its
 module; imports inside functions / `TYPE_CHECKING` blocks are included.
 
+## Reading from a git diff
+
+Instead of hand-writing a manifest, point diffplot at a **unified diff** and it derives
+the change-set automatically — which makes it a handy human CLI:
+
+```bash
+git diff | diffplot render src --diff -              # working-tree changes
+git diff --staged | diffplot render src --diff -     # staged changes
+git diff main...HEAD | diffplot render src --diff -  # a branch / PR
+```
+
+`--diff` takes a diff file or `-` for stdin, and is mutually exclusive with `--manifest`.
+diffplot does **not** run git itself — you pipe the diff in, so any source works.
+
+**Model:** ROOT on disk is treated as the **post-change** tree (e.g. your working tree);
+the diff is what produced it. The change-set is authoritative, so the manifest existence
+rules are skipped. For each changed `.py` file diffplot reconstructs the pre-change source
+**in memory** (reverse-applying the hunks — it never writes to your files) and diffs the
+two ASTs:
+
+- added / removed / modified symbols are detected per function/class/method, with their
+  signatures (removed symbols keep the signature from the reconstructed old version);
+- a whole new file becomes an expanded `add` card; a deleted file a compact `remove` card;
+- a renamed file becomes `modify` with a `renamed from X` note.
+
+**Limits:** non-`.py` and binary files are ignored. If a hunk's context does not match the
+file on disk (a stale diff, or ROOT is not the post-change tree) diffplot fails with a
+clear error rather than guessing. A file renamed *and* edited expands to show its symbol
+changes, and the `renamed from` note is currently shown only on pure renames. A brand-new
+top-level *package* does not get the dashed-green container outline on this path (its
+directory already exists on disk), though its modules still render as green `add` cards.
+
 ## Statuses and palette (light theme)
 
 | Status | Glyph | Color (fill / stroke) |

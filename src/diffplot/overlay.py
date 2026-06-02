@@ -256,13 +256,10 @@ def build_diagram(
 ) -> model.Diagram:
     """Merge a (validated) manifest onto a scan and return a :class:`Diagram`.
 
-    When ``compute_impact`` is set, the internal import graph is used to tag modules
-    impacted by changed (modify/remove) modules and to add 1-hop import arrows toward
-    them. ``graph`` is reused if given, else built on demand. ``symbols_context`` keeps
-    every discovered symbol in expanded cards instead of only the changed ones.
+    Parses the manifest into module-level statuses + per-module symbol rows, then hands
+    off to :func:`assemble` (shared with the git-diff input path).
     """
     root = Path(root)
-
     module_level: dict[str, tuple[str, str]] = {}  # rel -> (status, note)
     symbol_changes: dict[str, dict[str, tuple[str, bool]]] = {}  # rel -> {qual: (status, callable)}
     for change in manifest.get("changes", []):
@@ -276,10 +273,44 @@ def build_diagram(
         else:
             symbol_changes.setdefault(rel, {})[qual] = (status, is_callable)
 
-    all_modules = set(scan.scan_modules(root)) | set(module_level) | set(symbol_changes)
     scanned = set(scan.scan_modules(root))
+    symbols_by_module = {
+        rel: _build_symbols(root, rel, rel in scanned, changes_, symbols_context)
+        for rel, changes_ in symbol_changes.items()
+    }
+    return assemble(
+        root,
+        module_level=module_level,
+        symbols_by_module=symbols_by_module,
+        title=manifest.get("title"),
+        subtitle=manifest.get("subtitle"),
+        graph=graph,
+        compute_impact=compute_impact,
+    )
 
-    # The graph (when impact is on) also drives intra-container ordering.
+
+def assemble(
+    root: Path,
+    *,
+    module_level: dict[str, tuple[str, str]],
+    symbols_by_module: dict[str, list[model.Symbol]],
+    title: str | None = None,
+    subtitle: str | None = None,
+    graph: imports_mod.Graph | None = None,
+    compute_impact: bool = True,
+) -> model.Diagram:
+    """Build a :class:`Diagram` from module-level statuses + prebuilt symbol rows.
+
+    Shared tail of both the manifest path (:func:`build_diagram`) and the git-diff path
+    (``difftomanifest``). A module appearing in ``symbols_by_module`` is rendered expanded;
+    its module status comes from ``module_level`` if present, else it is ``modify`` (if the
+    file exists on disk) or ``add``. Applies import impact + metrics when ``compute_impact``.
+    """
+    root = Path(root)
+    scanned = set(scan.scan_modules(root))
+    all_modules = scanned | set(module_level) | set(symbols_by_module)
+    # The on-demand fallback builds a plain graph; the git-diff path must pass its own
+    # graph (built with extra_resolvable=removed) so deleted modules keep their edges.
     graph_for_layout = (
         (graph if graph is not None else imports_mod.build_graph(root))
         if compute_impact
@@ -290,16 +321,14 @@ def build_diagram(
     by_container: dict[str, list[model.Card]] = {}
     for rel in sorted(all_modules):
         exists = rel in scanned
-        expand = rel in symbol_changes
-
+        syms = symbols_by_module.get(rel, [])
+        expand = bool(syms)
         if rel in module_level:
             status, note = module_level[rel]
         elif expand:
             status, note = (model.MODIFY if exists else model.ADD), ""
         else:
             status, note = model.PRESENT, ""
-
-        syms = _build_symbols(root, rel, exists, symbol_changes[rel], symbols_context) if expand else []
         counts[status] += 1
         container = scan.top_level(rel)
         by_container.setdefault(container, []).append(
@@ -320,8 +349,8 @@ def build_diagram(
         status = model.ADD if (not dir_exists and all_added) else model.PRESENT
         containers.append(model.Container(name=name, cards=cards, status=status))
 
-    title = manifest.get("title") or f"Proposed changes — {root.name or root.as_posix()}"
-    subtitle = manifest.get("subtitle") or _default_subtitle(counts)
+    title = title or f"Proposed changes — {root.name or root.as_posix()}"
+    subtitle = subtitle or _default_subtitle(counts)
     diagram = model.Diagram(title=title, subtitle=subtitle, containers=containers)
 
     if compute_impact:

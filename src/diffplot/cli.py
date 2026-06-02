@@ -13,6 +13,7 @@ import json
 import sys
 from pathlib import Path, PurePosixPath
 
+from . import difftomanifest, gitdiff
 from . import imports as imports_mod
 from . import layout, model, overlay, render, scan, symbols
 
@@ -24,7 +25,7 @@ EXIT_IO = 4
 
 
 def _read_manifest_text(arg: str | None) -> str | None:
-    """Resolve the --manifest argument to text. None=no manifest, '-'=stdin."""
+    """Resolve a path argument (``--manifest`` or ``--diff``) to text. None=absent, '-'=stdin."""
     if arg is None:
         return None
     if arg == "-":
@@ -86,7 +87,32 @@ def _load_and_validate(
     return root, manifest
 
 
+def _diff_changeset(
+    root: Path, diff_arg: str, *, compute_impact: bool
+) -> tuple[difftomanifest.ChangeSet, imports_mod.Graph | None]:
+    """Build a :class:`ChangeSet` from a ``--diff`` argument and (when impact is on) the
+    import graph. Deleted modules are kept resolvable so a surviving importer still yields
+    a dangling edge. Emits the changeset's own warnings plus a dangling-import warning per
+    surviving importer of a removed module, and returns ``(changeset, graph)``."""
+    cs = difftomanifest.changeset_from_diff(root, _read_manifest_text(diff_arg))
+    warnings = list(cs.warnings)
+    graph: imports_mod.Graph | None = None
+    if compute_impact:
+        removed = {rel for rel, (st, _) in cs.module_level.items() if st == model.REMOVE}
+        graph = imports_mod.build_graph(root, extra_resolvable=frozenset(removed))
+        warnings += [
+            f"'{rem}' is removed but still imported by '{importer}'"
+            for importer, rem in imports_mod.dangling(graph, removed)
+        ]
+    _emit(warnings, "warning")
+    return cs, graph
+
+
 def _cmd_validate(args: argparse.Namespace) -> int:
+    if args.diff is not None:
+        _diff_changeset(Path(args.root), args.diff, compute_impact=True)
+        print("OK", file=sys.stderr)
+        return EXIT_OK
     result = _load_and_validate(args)
     if isinstance(result, int):
         return result
@@ -124,18 +150,29 @@ def _cmd_imports(args: argparse.Namespace) -> int:
 
 
 def _cmd_render(args: argparse.Namespace) -> int:
-    graph = None if args.no_impact else imports_mod.build_graph(Path(args.root))
-    result = _load_and_validate(args, graph=graph)
-    if isinstance(result, int):
-        return result
-    root, manifest = result
-    diagram = overlay.build_diagram(
-        root,
-        manifest,
-        graph=graph,
-        compute_impact=not args.no_impact,
-        symbols_context=args.all_symbols,
-    )
+    root = Path(args.root)
+    if args.diff is not None:
+        cs, graph = _diff_changeset(root, args.diff, compute_impact=not args.no_impact)
+        diagram = overlay.assemble(
+            root,
+            module_level=cs.module_level,
+            symbols_by_module=cs.symbols_by_module,
+            graph=graph,
+            compute_impact=not args.no_impact,
+        )
+    else:
+        graph = None if args.no_impact else imports_mod.build_graph(root)
+        result = _load_and_validate(args, graph=graph)
+        if isinstance(result, int):
+            return result
+        root, manifest = result
+        diagram = overlay.build_diagram(
+            root,
+            manifest,
+            graph=graph,
+            compute_impact=not args.no_impact,
+            symbols_context=args.all_symbols,
+        )
     lay = layout.compute(diagram)
     try:
         svg = render.render(lay, validate=not args.no_validate)
@@ -172,12 +209,16 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_val = sub.add_parser("validate", help="validate a diff manifest against the codebase")
     p_val.add_argument("root", help="codebase root")
-    p_val.add_argument("--manifest", help="manifest JSON file, or '-' for stdin")
+    src_val = p_val.add_mutually_exclusive_group()
+    src_val.add_argument("--manifest", help="manifest JSON file, or '-' for stdin")
+    src_val.add_argument("--diff", help="unified diff file, or '-' for stdin (derives the change-set)")
     p_val.set_defaults(func=_cmd_validate)
 
     p_render = sub.add_parser("render", help="render the diff diagram as SVG")
     p_render.add_argument("root", help="codebase root")
-    p_render.add_argument("--manifest", help="manifest JSON file, or '-' for stdin")
+    src_render = p_render.add_mutually_exclusive_group()
+    src_render.add_argument("--manifest", help="manifest JSON file, or '-' for stdin")
+    src_render.add_argument("--diff", help="unified diff file, or '-' for stdin (derives the change-set)")
     p_render.add_argument("--out", help="output SVG file (default: stdout)")
     p_render.add_argument(
         "--no-validate", action="store_true", help="skip parsing the emitted SVG back as XML"
@@ -202,6 +243,9 @@ def main(argv: list[str] | None = None) -> int:
         return args.func(args)
     except overlay.ManifestError as exc:
         _emit(exc.errors, "error")
+        return EXIT_VALIDATION
+    except (gitdiff.DiffParseError, gitdiff.DiffApplyError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
         return EXIT_VALIDATION
     except NotADirectoryError as exc:
         print(f"error: {exc}", file=sys.stderr)

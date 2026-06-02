@@ -75,10 +75,17 @@ def _resolve_from(
     return deps
 
 
-def build_graph(root: Path) -> Graph:
-    """Parse every module under ``root`` and build the internal import graph."""
+def build_graph(root: Path, extra_resolvable: frozenset[str] = frozenset()) -> Graph:
+    """Parse every module under ``root`` and build the internal import graph.
+
+    ``extra_resolvable`` lists modules that are not on disk but should still count as
+    internal import targets — used by the git-diff path so that a surviving module's
+    import of a *deleted* module still produces an edge (otherwise the deletion's
+    blast-radius / dangling arrow would vanish, since the file is already gone from disk).
+    """
     root = Path(root)
     scanned = set(scan.scan_modules(root))
+    resolvable = scanned | set(extra_resolvable)
     edges: set[tuple[str, str]] = set()
     unparsable: list[str] = []
 
@@ -91,12 +98,12 @@ def build_graph(root: Path) -> Graph:
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
                 for alias in node.names:
-                    dep = _resolve_module(alias.name.split("."), scanned)
+                    dep = _resolve_module(alias.name.split("."), resolvable)
                     if dep and dep != rel:
                         edges.add((rel, dep))
             elif isinstance(node, ast.ImportFrom):
                 names = [a.name for a in node.names]
-                for dep in _resolve_from(rel, node.level, node.module, names, scanned):
+                for dep in _resolve_from(rel, node.level, node.module, names, resolvable):
                     if dep != rel:
                         edges.add((rel, dep))
 

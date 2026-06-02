@@ -513,5 +513,39 @@ class SymbolCliTests(unittest.TestCase):
         minidom.parseString(r.stdout)
 
 
+class DiscoverSourceTests(unittest.TestCase):
+    SRC = "def f(x: int) -> int:\n    return x\n\n\nclass C(Base):\n    def m(self):\n        pass\n"
+
+    def test_discover_source_matches_file(self):
+        syms = symbols.discover_source(self.SRC, "x.py")
+        quals = [s.qualname for s in syms]
+        self.assertEqual(quals, ["C", "C.m", "f"])
+
+    def test_discover_source_signature(self):
+        by_qual = {s.qualname: s for s in symbols.discover_source(self.SRC, "x.py")}
+        self.assertEqual(by_qual["f"].signature, "(int) -> int")
+        self.assertEqual(by_qual["C"].bases, "(Base)")
+
+    def test_discover_source_syntax_error(self):
+        with self.assertRaises(symbols.SymbolParseError):
+            symbols.discover_source("def (:\n", "x.py")
+
+    def test_fingerprints_change_on_body_edit(self):
+        a = symbols.fingerprints("def f():\n    return 1\n", "x.py")
+        b = symbols.fingerprints("def f():\n    return 2\n", "x.py")
+        self.assertNotEqual(a["f"], b["f"])
+
+    def test_fingerprints_stable_on_reformat(self):
+        a = symbols.fingerprints("def f():\n    return 1\n", "x.py")
+        b = symbols.fingerprints("\n\ndef f():\n    return 1\n", "x.py")  # shifted down
+        self.assertEqual(a["f"], b["f"])
+
+    def test_fingerprint_class_ignores_method_body(self):
+        a = symbols.fingerprints("class C:\n    def m(self):\n        return 1\n", "x.py")
+        b = symbols.fingerprints("class C:\n    def m(self):\n        return 2\n", "x.py")
+        self.assertEqual(a["C"], b["C"])       # class shell unchanged
+        self.assertNotEqual(a["C.m"], b["C.m"])  # method body changed
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -232,6 +232,23 @@ class BuildDiagramTests(unittest.TestCase):
             rels = [card.rel_path for card in c.cards]
             self.assertEqual(rels, sorted(rels))
 
+    def test_assemble_accepts_prebuilt_symbols(self):
+        sym = model.Symbol("foo", model.FUNCTION, model.ADD, "() -> int")
+        d = overlay.assemble(
+            self.root,
+            module_level={},
+            symbols_by_module={"pkg/core.py": [sym]},
+            compute_impact=False,
+        )
+        card = None
+        for c in d.containers:
+            for cd in c.cards:
+                if cd.rel_path == "pkg/core.py":
+                    card = cd
+        self.assertEqual(card.status, model.MODIFY)  # exists on disk → modify
+        self.assertEqual([s.qualname for s in card.symbols], ["foo"])
+        self.assertEqual(card.symbols[0].status, model.ADD)
+
 
 def _rects_overlap(a, b) -> bool:
     return not (

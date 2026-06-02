@@ -1,0 +1,133 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="1208" viewBox="0 0 512 1208" font-family="ui-sans-serif, system-ui, sans-serif">
+  <defs><marker id="imp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/></marker><marker id="dng" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#e11d48"/></marker></defs>
+  <rect x="0" y="0" width="512" height="1208" fill="#ffffff"/>
+  <text x="256" y="30" text-anchor="middle" font-size="20" font-weight="700" fill="#0f172a">Proposed changes — src</text>
+  <text x="256" y="50" text-anchor="middle" font-size="12.5" fill="#64748b">+2 added · ~4 modified</text>
+  <rect x="24" y="78" width="464" height="1056" rx="11" fill="#f8fafc" stroke="#64748b" stroke-width="1.6"/>
+  <text x="40" y="102" font-size="13" font-weight="700" fill="#334155">diffplot</text>
+  <rect x="36" y="116" width="216" height="68" rx="8" fill="#cffafe" stroke="#0891b2" stroke-width="1.4"/>
+  <text x="48" y="138" font-size="11.5" font-weight="700" fill="#0f172a">✓ __init__.py</text>
+  <rect x="260" y="116" width="216" height="186" rx="8" fill="#d1fae5" stroke="#059669" stroke-width="1.4"/>
+  <text x="272" y="138" font-size="11.5" font-weight="700" fill="#065f46">+ gitdiff.py</text>
+  <text x="274" y="157" font-size="9.5" fill="#065f46">+</text>
+  <text x="285" y="157" font-size="9.5" fill="#065f46">DiffApplyError(Exception)</text>
+  <text x="274" y="173" font-size="9.5" fill="#065f46">+</text>
+  <text x="285" y="173" font-size="9.5" fill="#065f46">DiffParseError(Exception)</text>
+  <text x="274" y="189" font-size="9.5" fill="#065f46">+</text>
+  <text x="285" y="189" font-size="9.5" fill="#065f46">FileChange</text>
+  <text x="274" y="205" font-size="9.5" fill="#065f46">+</text>
+  <text x="285" y="205" font-size="9.5" fill="#065f46">Hunk</text>
+  <text x="274" y="221" font-size="9.5" fill="#065f46">+</text>
+  <text x="285" y="221" font-size="9.5" fill="#94a3b8">_strip_prefix(str) -&gt; str</text>
+  <text x="274" y="237" font-size="9.5" fill="#065f46">+</text>
+  <text x="285" y="237" font-size="9.5" fill="#065f46">parse(str)</text>
+  <text x="286" y="253" font-size="9.5" fill="#065f46">-&gt; list[FileChange]</text>
+  <text x="274" y="269" font-size="9.5" fill="#065f46">+</text>
+  <text x="285" y="269" font-size="9.5" fill="#065f46">reconstruct_old(str,</text>
+  <text x="286" y="285" font-size="9.5" fill="#065f46">FileChange) -&gt; str</text>
+  <rect x="36" y="310" width="216" height="68" rx="8" fill="#cffafe" stroke="#0891b2" stroke-width="1.4"/>
+  <text x="48" y="332" font-size="11.5" font-weight="700" fill="#0f172a">✓ model.py</text>
+  <rect x="260" y="310" width="216" height="68" rx="8" fill="#cffafe" stroke="#0891b2" stroke-width="1.4"/>
+  <text x="272" y="332" font-size="11.5" font-weight="700" fill="#0f172a">✓ scan.py</text>
+  <rect x="36" y="386" width="216" height="90" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="1.4" stroke-dasharray="6 4"/>
+  <text x="48" y="408" font-size="11.5" font-weight="700" fill="#92400e">~ imports.py</text>
+  <text x="50" y="427" font-size="9.5" fill="#92400e">~</text>
+  <text x="61" y="427" font-size="9.5" fill="#92400e">build_graph(Path,</text>
+  <text x="240" y="427" text-anchor="end" font-size="8.5" fill="#94a3b8">33</text>
+  <text x="62" y="443" font-size="9.5" fill="#92400e">frozenset[str]) -&gt; Graph</text>
+  <text x="240" y="466" text-anchor="end" font-size="8.5" fill="#64748b">↓2 ↑1</text>
+  <rect x="260" y="386" width="216" height="68" rx="8" fill="#cffafe" stroke="#0891b2" stroke-width="1.4"/>
+  <text x="272" y="408" font-size="11.5" font-weight="700" fill="#0f172a">✓ layout.py</text>
+  <rect x="36" y="484" width="216" height="154" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="1.4" stroke-dasharray="6 4"/>
+  <text x="48" y="506" font-size="11.5" font-weight="700" fill="#92400e">~ symbols.py</text>
+  <text x="50" y="525" font-size="9.5" fill="#92400e">~</text>
+  <text x="61" y="525" font-size="9.5" fill="#92400e">discover(Path, str)</text>
+  <text x="240" y="525" text-anchor="end" font-size="8.5" fill="#94a3b8">4</text>
+  <text x="62" y="541" font-size="9.5" fill="#92400e">-&gt; tuple[Symbol, ...]</text>
+  <text x="50" y="557" font-size="9.5" fill="#065f46">+</text>
+  <text x="61" y="557" font-size="9.5" fill="#065f46">discover_source(str, str)</text>
+  <text x="240" y="557" text-anchor="end" font-size="8.5" fill="#94a3b8">36</text>
+  <text x="62" y="573" font-size="9.5" fill="#065f46">-&gt; tuple[Symbol, ...]</text>
+  <text x="50" y="589" font-size="9.5" fill="#065f46">+</text>
+  <text x="61" y="589" font-size="9.5" fill="#065f46">fingerprints(str, str)</text>
+  <text x="240" y="589" text-anchor="end" font-size="8.5" fill="#94a3b8">25</text>
+  <text x="62" y="605" font-size="9.5" fill="#065f46">-&gt; dict[str, str]</text>
+  <text x="240" y="628" text-anchor="end" font-size="8.5" fill="#64748b">↓3 ↑1</text>
+  <rect x="260" y="484" width="216" height="154" rx="8" fill="#d1fae5" stroke="#059669" stroke-width="1.4"/>
+  <text x="272" y="506" font-size="11.5" font-weight="700" fill="#065f46">+ difftomanifest.py</text>
+  <text x="274" y="525" font-size="9.5" fill="#065f46">+</text>
+  <text x="285" y="525" font-size="9.5" fill="#065f46">ChangeSet</text>
+  <text x="274" y="541" font-size="9.5" fill="#065f46">+</text>
+  <text x="285" y="541" font-size="9.5" fill="#94a3b8">_read(Path, str) -&gt; str</text>
+  <text x="274" y="557" font-size="9.5" fill="#065f46">+</text>
+  <text x="285" y="557" font-size="9.5" fill="#94a3b8">_row(Symbol, str) -&gt; Symbol</text>
+  <text x="274" y="573" font-size="9.5" fill="#065f46">+</text>
+  <text x="285" y="573" font-size="9.5" fill="#94a3b8">_symbol_rows(str, str, str,</text>
+  <text x="286" y="589" font-size="9.5" fill="#94a3b8">list[str]) -&gt; list[Symbol]</text>
+  <text x="274" y="605" font-size="9.5" fill="#065f46">+</text>
+  <text x="285" y="605" font-size="9.5" fill="#065f46">changeset_from_diff(Path,</text>
+  <text x="286" y="621" font-size="9.5" fill="#065f46">str) -&gt; ChangeSet</text>
+  <rect x="36" y="646" width="216" height="202" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="1.4" stroke-dasharray="6 4"/>
+  <text x="48" y="668" font-size="11.5" font-weight="700" fill="#92400e">~ overlay.py</text>
+  <text x="50" y="687" font-size="9.5" fill="#065f46">+</text>
+  <text x="61" y="687" font-size="9.5" fill="#065f46">assemble(Path, *,</text>
+  <text x="240" y="687" text-anchor="end" font-size="8.5" fill="#475569" font-weight="700">67</text>
+  <text x="62" y="703" font-size="9.5" fill="#065f46">dict[str, tuple[str, str]],</text>
+  <text x="62" y="719" font-size="9.5" fill="#065f46">dict[str, list[Symbol]],</text>
+  <text x="62" y="735" font-size="9.5" fill="#065f46">str | None, str | None,</text>
+  <text x="62" y="751" font-size="9.5" fill="#065f46">Graph | None, bool)</text>
+  <text x="62" y="767" font-size="9.5" fill="#065f46">-&gt; Diagram</text>
+  <text x="50" y="783" font-size="9.5" fill="#92400e">~</text>
+  <text x="61" y="783" font-size="9.5" fill="#92400e">build_diagram(Path, dict,</text>
+  <text x="240" y="783" text-anchor="end" font-size="8.5" fill="#94a3b8">40</text>
+  <text x="62" y="799" font-size="9.5" fill="#92400e">Graph | None, bool, bool)</text>
+  <text x="62" y="815" font-size="9.5" fill="#92400e">-&gt; Diagram</text>
+  <text x="240" y="838" text-anchor="end" font-size="8.5" fill="#64748b">↓1 ↑4</text>
+  <rect x="260" y="646" width="216" height="68" rx="8" fill="#cffafe" stroke="#0891b2" stroke-width="1.4"/>
+  <text x="272" y="668" font-size="11.5" font-weight="700" fill="#0f172a">✓ render.py</text>
+  <rect x="36" y="856" width="216" height="266" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="1.4" stroke-dasharray="6 4"/>
+  <text x="48" y="878" font-size="11.5" font-weight="700" fill="#92400e">~ cli.py</text>
+  <text x="50" y="897" font-size="9.5" fill="#92400e">~</text>
+  <text x="61" y="897" font-size="9.5" fill="#94a3b8">_cmd_render(Namespace)</text>
+  <text x="240" y="897" text-anchor="end" font-size="8.5" fill="#94a3b8">32</text>
+  <text x="62" y="913" font-size="9.5" fill="#94a3b8">-&gt; int</text>
+  <text x="50" y="929" font-size="9.5" fill="#92400e">~</text>
+  <text x="61" y="929" font-size="9.5" fill="#94a3b8">_cmd_validate(Namespace)</text>
+  <text x="240" y="929" text-anchor="end" font-size="8.5" fill="#94a3b8">10</text>
+  <text x="62" y="945" font-size="9.5" fill="#94a3b8">-&gt; int</text>
+  <text x="50" y="961" font-size="9.5" fill="#065f46">+</text>
+  <text x="61" y="961" font-size="9.5" fill="#94a3b8">_diff_changeset(Path, str,</text>
+  <text x="240" y="961" text-anchor="end" font-size="8.5" fill="#94a3b8">19</text>
+  <text x="62" y="977" font-size="9.5" fill="#94a3b8">*, bool)</text>
+  <text x="62" y="993" font-size="9.5" fill="#94a3b8">-&gt; tuple[ChangeSet, Graph | None]</text>
+  <text x="50" y="1009" font-size="9.5" fill="#92400e">~</text>
+  <text x="61" y="1009" font-size="9.5" fill="#94a3b8">_read_manifest_text(str | None)</text>
+  <text x="240" y="1009" text-anchor="end" font-size="8.5" fill="#94a3b8">7</text>
+  <text x="62" y="1025" font-size="9.5" fill="#94a3b8">-&gt; str | None</text>
+  <text x="50" y="1041" font-size="9.5" fill="#92400e">~</text>
+  <text x="61" y="1041" font-size="9.5" fill="#92400e">build_parser()</text>
+  <text x="240" y="1041" text-anchor="end" font-size="8.5" fill="#94a3b8">51</text>
+  <text x="62" y="1057" font-size="9.5" fill="#92400e">-&gt; ArgumentParser</text>
+  <text x="50" y="1073" font-size="9.5" fill="#92400e">~</text>
+  <text x="61" y="1073" font-size="9.5" fill="#92400e">main(list[str] | None)</text>
+  <text x="240" y="1073" text-anchor="end" font-size="8.5" fill="#94a3b8">17</text>
+  <text x="62" y="1089" font-size="9.5" fill="#92400e">-&gt; int</text>
+  <text x="240" y="1112" text-anchor="end" font-size="8.5" fill="#64748b">↓0 ↑9</text>
+  <path d="M 144 856 C 144 806 144 526 144 469" fill="none" stroke="#94a3b8" stroke-width="1.3" stroke-dasharray="5 3" marker-end="url(#imp)"/>
+  <path d="M 144 856 C 144 851 144 852 144 841" fill="none" stroke="#94a3b8" stroke-width="1.3" stroke-dasharray="5 3" marker-end="url(#imp)"/>
+  <path d="M 144 856 C 144 806 144 688 144 631" fill="none" stroke="#94a3b8" stroke-width="1.3" stroke-dasharray="5 3" marker-end="url(#imp)"/>
+  <path d="M 260 561 C 255 561 256 561 245 561" fill="none" stroke="#94a3b8" stroke-width="1.3" stroke-dasharray="5 3" marker-end="url(#imp)"/>
+  <path d="M 144 646 C 144 596 144 526 144 469" fill="none" stroke="#94a3b8" stroke-width="1.3" stroke-dasharray="5 3" marker-end="url(#imp)"/>
+  <path d="M 144 646 C 144 641 144 642 144 631" fill="none" stroke="#94a3b8" stroke-width="1.3" stroke-dasharray="5 3" marker-end="url(#imp)"/>
+  <rect x="24" y="1151" width="15" height="13" rx="3" fill="#cffafe" stroke="#0891b2"/>
+  <text x="45" y="1162" font-size="11" fill="#334155">✓ present</text>
+  <rect x="116" y="1151" width="15" height="13" rx="3" fill="#d1fae5" stroke="#059669"/>
+  <text x="137" y="1162" font-size="11" fill="#334155">+ add</text>
+  <rect x="208" y="1151" width="15" height="13" rx="3" fill="#fffbeb" stroke="#d97706" stroke-dasharray="6 4"/>
+  <text x="229" y="1162" font-size="11" fill="#334155">~ modify</text>
+  <rect x="300" y="1151" width="15" height="13" rx="3" fill="#fef2f2" stroke="#e11d48" stroke-dasharray="6 4"/>
+  <text x="321" y="1162" font-size="11" fill="#334155">− remove</text>
+  <text x="392" y="1162" font-size="11" font-weight="700" fill="#475569">↯</text>
+  <text x="413" y="1162" font-size="11" fill="#334155">impatto import</text>
+  <text x="24" y="1192" font-size="10.5" fill="#475569">Card color = diff status. ↯ = module impacted by an import toward a changed module (solid = direct, faint = transitive); arrow = import toward a changed module. Dimmed names = internal symbols. LOC = size (per module, or per symbol when expanded) · ↓ imported-by ↑ imports.</text>
+</svg>
