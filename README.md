@@ -31,6 +31,9 @@ scoperta dei moduli, il layout, il rendering e la validazione — tutto determin
 # 1. Vedi cosa esiste (per scrivere il manifest)
 diffplot scan src
 
+# 1b. Vedi i simboli di un modulo (per i selettori path::Simbolo)
+diffplot symbols src pkg/mod.py
+
 # 2. Valida un manifest contro la codebase
 diffplot validate src --manifest changes.json
 
@@ -67,7 +70,31 @@ Il manifest può arrivare da stdin con `--manifest -`; l'SVG va su stdout se ome
   richiede che **non** esista; niente path assoluti o con `..`; niente duplicati.
   Vengono raccolti **tutti** gli errori in un colpo solo.
 
-Un esempio completo è in [`etc/example-manifest.json`](etc/example-manifest.json).
+### Livello simboli (classi / funzioni / metodi)
+
+Un `path` può puntare a un **simbolo** dentro un modulo con il selettore `::`:
+
+```json
+{"path": "pkg/api.py::Client.run", "status": "modify", "note": "retry"}
+{"path": "pkg/api.py::legacy",     "status": "remove"}
+{"path": "pkg/api.py::parse()",    "status": "add"}
+```
+
+- diffplot fa il **parse AST** del modulo e mostra i simboli scoperti come righe
+  `present` (contesto), con sopra lo stato dei simboli citati. Solo i moduli con almeno
+  una modifica di simbolo vengono **espansi**; gli altri restano card compatte.
+- Granularità: funzioni e classi top-level, più i metodi (nome qualificato `Classe.metodo`).
+- Un modulo con voci-simbolo diventa automaticamente `modify` (o `add` se il file non
+  esiste ancora — in tal caso i simboli vanno dichiarati tutti come `add`, col marcatore
+  `()` per distinguere funzioni da classi).
+- Validazione: `add` di un simbolo richiede che **non** esista; `modify`/`remove` che
+  esista; niente conflitto fra una voce modulo-livello `add`/`remove` e voci-simbolo sullo
+  stesso file; i moduli non parsabili (`SyntaxError`) sono un errore.
+
+Usa `diffplot symbols ROOT PATH` per elencare i simboli indirizzabili di un modulo.
+
+Un esempio completo (moduli + simboli) è in
+[`etc/example-manifest.json`](etc/example-manifest.json).
 
 ## Stati e palette (light theme)
 

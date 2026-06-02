@@ -6,7 +6,6 @@ advint-face reference SVG so output sits in the same visual language.
 """
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass, field
 
 from . import model
@@ -23,6 +22,11 @@ CONTAINER_HEADER = 38
 CONTAINER_GAP = 24
 CANVAS_COLS = 2
 LEGEND_H = 60
+
+# Expanded-card geometry (a module showing its symbols).
+CARD_NAME_AREA = 30  # space above the first symbol row, for the module name
+SYMBOL_ROW_H = 16
+CARD_BOTTOM_PAD = 12
 
 # All containers share this width so canvas packing uses a uniform column grid.
 CONTAINER_W = CARD_COLS * CARD_W + (CARD_COLS - 1) * CARD_GAP + 2 * CONTAINER_PAD  # 472
@@ -75,20 +79,38 @@ NOTE = (
 EMPTY_NOTE = "No Python modules found under the scanned root."
 
 
-def _container_height(n_cards: int) -> int:
-    if n_cards == 0:
+def _card_height(card: model.Card) -> int:
+    """A plain module card is fixed height; an expanded one grows with its symbols.
+
+    Never shorter than a plain card, so a lightly-populated expanded card still reads as
+    a card rather than a sliver.
+    """
+    if not card.symbols:
+        return CARD_H
+    return max(CARD_H, CARD_NAME_AREA + len(card.symbols) * SYMBOL_ROW_H + CARD_BOTTOM_PAD)
+
+
+def _rows(cards: list[model.Card]) -> list[list[model.Card]]:
+    return [cards[i : i + CARD_COLS] for i in range(0, len(cards), CARD_COLS)]
+
+
+def _container_height(cards: list[model.Card]) -> int:
+    if not cards:
         return CONTAINER_HEADER + CONTAINER_PAD
-    rows = math.ceil(n_cards / CARD_COLS)
-    return CONTAINER_HEADER + rows * CARD_H + (rows - 1) * CARD_GAP + CONTAINER_PAD
+    rows = _rows(cards)
+    body = sum(max(_card_height(c) for c in row) for row in rows)
+    return CONTAINER_HEADER + body + (len(rows) - 1) * CARD_GAP + CONTAINER_PAD
 
 
 def _place_cards(box_x: int, box_y: int, cards: list[model.Card]) -> list[CardBox]:
+    """Two-column grid; rows may differ in height (row height = tallest card in it)."""
     boxes: list[CardBox] = []
-    for i, card in enumerate(cards):
-        row, col = divmod(i, CARD_COLS)
-        cx = box_x + CONTAINER_PAD + col * (CARD_W + CARD_GAP)
-        cy = box_y + CONTAINER_HEADER + row * (CARD_H + CARD_GAP)
-        boxes.append(CardBox(x=cx, y=cy, w=CARD_W, h=CARD_H, card=card))
+    row_top = box_y + CONTAINER_HEADER
+    for row in _rows(cards):
+        for col, card in enumerate(row):
+            cx = box_x + CONTAINER_PAD + col * (CARD_W + CARD_GAP)
+            boxes.append(CardBox(x=cx, y=row_top, w=CARD_W, h=_card_height(card), card=card))
+        row_top += max(_card_height(c) for c in row) + CARD_GAP
     return boxes
 
 
@@ -133,10 +155,10 @@ def compute(diagram: model.Diagram) -> Layout:
     content_bottom = TOP_OFFSET
     for row_start in range(0, len(containers), CANVAS_COLS):
         row = containers[row_start : row_start + CANVAS_COLS]
-        row_h = max(_container_height(len(c.cards)) for c in row)
+        row_h = max(_container_height(c.cards) for c in row)
         for col, container in enumerate(row):
             box_x = PAGE_PAD + col * (CONTAINER_W + CONTAINER_GAP)
-            h = _container_height(len(container.cards))
+            h = _container_height(container.cards)
             box = ContainerBox(
                 x=box_x,
                 y=row_y,

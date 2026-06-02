@@ -11,9 +11,9 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
-from . import layout, overlay, render, scan
+from . import layout, overlay, render, scan, symbols
 
 EXIT_OK = 0
 EXIT_USAGE = 1
@@ -46,6 +46,27 @@ def _emit(messages: list[str], kind: str) -> None:
 def _cmd_scan(args: argparse.Namespace) -> int:
     tree = scan.scan_tree(Path(args.root))
     _write(args.out, json.dumps(tree, indent=2, ensure_ascii=False, sort_keys=True) + "\n")
+    return EXIT_OK
+
+
+def _cmd_symbols(args: argparse.Namespace) -> int:
+    root = Path(args.root)
+    if not root.is_dir():
+        raise NotADirectoryError(f"not a directory: {root}")
+    rel = PurePosixPath(args.path).as_posix()
+    if PurePosixPath(rel).suffix != ".py":
+        print(f"error: path '{rel}' must point to a .py module", file=sys.stderr)
+        return EXIT_USAGE
+    if not (root / rel).is_file():
+        print(f"error: module '{rel}' not found under root", file=sys.stderr)
+        return EXIT_USAGE
+    try:
+        syms = symbols.discover(root, rel)
+    except symbols.SymbolParseError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_VALIDATION
+    data = [{"qualname": s.qualname, "kind": s.kind} for s in syms]
+    _write(args.out, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
     return EXIT_OK
 
 
@@ -97,6 +118,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_scan.add_argument("root", help="codebase root to scan")
     p_scan.add_argument("--out", help="output file (default: stdout)")
     p_scan.set_defaults(func=_cmd_scan)
+
+    p_sym = sub.add_parser("symbols", help="dump the discoverable symbols of one module as JSON")
+    p_sym.add_argument("root", help="codebase root")
+    p_sym.add_argument("path", help="module path relative to root (e.g. pkg/mod.py)")
+    p_sym.add_argument("--out", help="output file (default: stdout)")
+    p_sym.set_defaults(func=_cmd_symbols)
 
     p_val = sub.add_parser("validate", help="validate a diff manifest against the codebase")
     p_val.add_argument("root", help="codebase root")

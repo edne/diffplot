@@ -27,6 +27,7 @@ CONTAINER_CHROME = {
 NAME_BUDGET = 28  # chars that fit on a card's title line
 NOTE_BUDGET = 38  # chars that fit on a card's note line
 TITLE_BUDGET = 56  # chars on a container header
+SYMBOL_BUDGET = 30  # chars on a symbol row
 
 
 def _attrs(pairs: dict[str, object]) -> str:
@@ -72,7 +73,18 @@ def _card_svg(box: layout_mod.CardBox) -> list[str]:
             f"{style.glyph} {_truncate(card.name, NAME_BUDGET, keep_tail=True)}",
         ),
     ]
-    if card.note:
+    if card.symbols:
+        for i, sym in enumerate(card.symbols):
+            sym_style = model.STYLE[sym.status]
+            sy = box.y + layout_mod.CARD_NAME_AREA + i * layout_mod.SYMBOL_ROW_H + 11
+            lines.append(
+                _el(
+                    "text",
+                    {"x": box.x + 14, "y": sy, "font-size": 9.5, "fill": sym_style.name_fill},
+                    f"{sym_style.glyph} {_truncate(sym.name, SYMBOL_BUDGET, keep_tail=True)}",
+                )
+            )
+    elif card.note:
         lines.append(
             _el(
                 "text",

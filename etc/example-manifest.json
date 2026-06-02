@@ -1,11 +1,13 @@
 {
   "title": "diffplot — esempio di modifiche proposte",
-  "subtitle": "diagramma generato da diffplot su sé stesso (src/)",
+  "subtitle": "diff a granularità mista: moduli e simboli (classi/funzioni/metodi)",
   "changes": [
     {"path": "diffplot/render.py", "status": "modify", "note": "tema configurabile"},
-    {"path": "diffplot/cli.py", "status": "modify", "note": "nuovo sottocomando export"},
+    {"path": "diffplot/scan.py::scan_modules", "status": "modify", "note": "ignora .venv"},
+    {"path": "diffplot/scan.py::scan_packages()", "status": "add", "note": "scoperta package"},
+    {"path": "diffplot/scan.py::module_exists", "status": "remove", "note": "non più usata"},
     {"path": "diffplot/theme.py", "status": "add", "note": "palette caricabile da file"},
     {"path": "exporters/__init__.py", "status": "add", "note": "nuovo package"},
-    {"path": "exporters/png.py", "status": "add", "note": "export PNG via cairosvg"}
+    {"path": "exporters/png.py", "status": "add", "note": "export PNG"}
   ]
 }

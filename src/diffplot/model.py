@@ -22,6 +22,12 @@ VALID_STATUSES = ("add", "modify", "present", "remove")
 PACKAGE = "package"
 MODULE = "module"
 
+# --- symbol kinds ------------------------------------------------------------
+FUNCTION = "function"
+CLASS = "class"
+METHOD = "method"
+CALLABLE_KINDS = (FUNCTION, METHOD)
+
 
 @dataclass(frozen=True)
 class Style:
@@ -56,17 +62,30 @@ LEGEND_LABEL = {
 
 
 @dataclass
+class Symbol:
+    """A class, function, or method shown as a row inside an expanded module card."""
+
+    name: str  # display label, e.g. "Client.run()" / "Foo"
+    qualname: str  # match key, e.g. "Client.run" / "foo" / "Foo"
+    kind: str  # FUNCTION | CLASS | METHOD
+    status: str  # present | add | remove | modify
+
+
+@dataclass
 class Card:
     """One module inside a container.
 
     ``name`` is the display label (relative to the container root, e.g. ``sub/io.py``).
     ``rel_path`` is the full path from the scan root and is the determinism sort key.
+    A card with a non-empty ``symbols`` list is rendered *expanded*: its module name on
+    top and one colored row per symbol below.
     """
 
     name: str
     rel_path: str
     status: str
     note: str = ""
+    symbols: list[Symbol] = field(default_factory=list)
 
 
 @dataclass
