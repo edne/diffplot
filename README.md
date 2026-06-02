@@ -24,6 +24,37 @@ rendering and validation itself — all deterministic.
 - A brand-new top-level package (all its cards `add`, directory not yet on disk) is drawn
   as a dashed green container.
 
+## Installation
+
+Install the CLI as a standalone tool (isolated venv, shim on your PATH):
+
+```bash
+uv tool install .          # from a checkout
+# or:  uv tool install diffplot   # once published
+```
+
+This puts `diffplot` in `~/.local/bin` (already on PATH, and inherited by Claude Code
+subagents and background runs). Verify with `diffplot --help`.
+
+### Make it usable by Claude Code
+
+This repo ships a skill at [`.claude/skills/diffplot/`](.claude/skills/diffplot/SKILL.md)
+that teaches Claude when and how to drive the tool. To make it available in **all** your
+projects, symlink it into your personal skills directory:
+
+```bash
+ln -s "$PWD/.claude/skills/diffplot" ~/.claude/skills/diffplot
+```
+
+(Or copy it. For a single project, drop it under that project's `.claude/skills/`.)
+
+Optionally, allowlist the command so it runs without permission prompts — add to
+`~/.claude/settings.json` (all projects) or a project's `.claude/settings.json`:
+
+```json
+{ "permissions": { "allow": ["Bash(diffplot *)"] } }
+```
+
 ## Usage
 
 ```bash
