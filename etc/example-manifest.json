@@ -1,16 +1,16 @@
 {
-  "title": "diffplot — esempio di modifiche proposte",
-  "subtitle": "diff a granularità mista: moduli e simboli (classi/funzioni/metodi)",
+  "title": "diffplot — example of proposed changes",
+  "subtitle": "mixed-granularity diff: modules and symbols (classes/functions/methods)",
   "changes": [
-    {"path": "diffplot/render.py", "status": "modify", "note": "tema configurabile"},
-    {"path": "diffplot/overlay.py::ManifestError", "status": "modify", "note": "estende Exception"},
-    {"path": "diffplot/overlay.py::ManifestError.__init__", "status": "modify", "note": "codici errore"},
-    {"path": "diffplot/overlay.py::_build_symbols", "status": "modify", "note": "interno"},
-    {"path": "diffplot/scan.py::scan_modules", "status": "modify", "note": "ignora .venv"},
-    {"path": "diffplot/scan.py::scan_packages()", "status": "add", "note": "scoperta package"},
-    {"path": "diffplot/scan.py::module_exists", "status": "remove", "note": "non più usata"},
-    {"path": "diffplot/theme.py", "status": "add", "note": "palette caricabile da file"},
-    {"path": "exporters/__init__.py", "status": "add", "note": "nuovo package"},
-    {"path": "exporters/png.py", "status": "add", "note": "export PNG"}
+    {"path": "diffplot/render.py", "status": "modify", "note": "configurable theme"},
+    {"path": "diffplot/overlay.py::ManifestError", "status": "modify", "note": "extends Exception"},
+    {"path": "diffplot/overlay.py::ManifestError.__init__", "status": "modify", "note": "error codes"},
+    {"path": "diffplot/overlay.py::_build_symbols", "status": "modify", "note": "internal"},
+    {"path": "diffplot/scan.py::scan_modules", "status": "modify", "note": "also ignore .venv"},
+    {"path": "diffplot/scan.py::scan_packages()", "status": "add", "note": "package discovery"},
+    {"path": "diffplot/scan.py::module_exists", "status": "remove", "note": "no longer used"},
+    {"path": "diffplot/theme.py", "status": "add", "note": "palette loadable from file"},
+    {"path": "exporters/__init__.py", "status": "add", "note": "new package"},
+    {"path": "exporters/png.py", "status": "add", "note": "PNG export"}
   ]
 }

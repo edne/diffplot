@@ -1,78 +1,78 @@
 # diffplot
 
-Genera un **diagramma SVG deterministico** delle *modifiche proposte* a una codebase
-Python: quali moduli sono **presenti** vs proposti in **aggiunta / rimozione / modifica**
-(da cui *diff*).
+Generates a **deterministic SVG diagram** of *proposed changes* to a Python codebase:
+which modules are **present** vs proposed to be **added / removed / modified** (hence
+*diff*).
 
-È un **tool**, non una skill per LLM: pensato per essere eseguito anche da agenti con
-capacità minime. L'agente fornisce solo un piccolo manifest JSON; diffplot fa da sé la
-scoperta dei moduli, il layout, il rendering e la validazione — tutto deterministico.
+It is a **tool**, not an LLM skill: designed to be driven even by minimally-capable agents.
+The agent supplies only a small JSON manifest; diffplot does module discovery, layout,
+rendering and validation itself — all deterministic.
 
-- **Solo standard library** (nessuna dipendenza). Gira ovunque ci sia Python ≥ 3.12.
-- **Output byte-identico**: stesso (codebase + manifest) → stesso identico SVG.
-- **SVG sempre valido**: il file emesso viene riparsato come XML prima di essere scritto.
+- **Standard library only** (no dependencies). Runs anywhere with Python ≥ 3.12.
+- **Byte-identical output**: same (codebase + manifest) → the exact same SVG.
+- **Always-valid SVG**: the emitted file is re-parsed as XML before being written.
 
-![esempio](etc/example.svg)
+![example](etc/example.svg)
 
-## Modello
+## Model
 
-- Il tool **scansiona** una directory radice e scopre i moduli `.py` esistenti
-  (ignora `__pycache__` e le voci nascoste). Tutto ciò che è scoperto e non citato
-  nel manifest è **`present`**.
-- Un **container** per ogni directory di primo livello; i moduli in sottopackage
-  appaiono come card con il nome relativo (es. `sub/io.py`). I moduli nella radice
-  vanno nel container `(root)`.
-- Un package di primo livello interamente nuovo (tutte le sue card `add`, directory
-  non ancora esistente) viene disegnato come container verde tratteggiato.
+- The tool **scans** a root directory and discovers the existing `.py` modules (ignoring
+  `__pycache__` and hidden entries). Anything discovered and not named in the manifest is
+  **`present`**.
+- One **container** per top-level directory; modules in subpackages appear as cards with
+  their relative name (e.g. `sub/io.py`). Modules in the root go in the `(root)` container.
+- A brand-new top-level package (all its cards `add`, directory not yet on disk) is drawn
+  as a dashed green container.
 
-## Uso
+## Usage
 
 ```bash
-# 1. Vedi cosa esiste (per scrivere il manifest)
+# 1. See what exists (to write the manifest)
 diffplot scan src
 
-# 1b. Vedi i simboli di un modulo (per i selettori path::Simbolo)
+# 1b. See a module's symbols (for path::Symbol selectors)
 diffplot symbols src pkg/mod.py
 
-# 2. Valida un manifest contro la codebase
+# 2. Validate a manifest against the codebase
 diffplot validate src --manifest changes.json
 
-# 3. Rendi il diagramma
+# 3. Render the diagram
 diffplot render src --manifest changes.json --out diff.svg
 ```
 
-Senza install, da un checkout:
+Without installing, from a checkout:
 
 ```bash
 PYTHONPATH=src python3 -m diffplot.cli render src --manifest changes.json --out diff.svg
-# oppure
+# or
 python3 main.py render src --manifest changes.json --out diff.svg
 ```
 
-Il manifest può arrivare da stdin con `--manifest -`; l'SVG va su stdout se ometti `--out`.
+The manifest can come from stdin with `--manifest -`; the SVG goes to stdout if you omit
+`--out`.
 
-## Formato del manifest
+## Manifest format
 
 ```json
 {
-  "title": "opzionale",
-  "subtitle": "opzionale (default: conteggio +N/~N/−N)",
+  "title": "optional",
+  "subtitle": "optional (default: +N/~N/−N counts)",
   "changes": [
-    {"path": "pkg/mod.py", "status": "add|remove|modify", "note": "una riga opzionale"}
+    {"path": "pkg/mod.py", "status": "add|remove|modify", "note": "optional one-liner"}
   ]
 }
 ```
 
-- `path` è relativo alla radice e deve puntare a un modulo `.py`.
-- I moduli non elencati sono automaticamente `present`; elencare `present` è ridondante
-  (genera un warning).
-- Regole di validazione: `modify`/`remove` richiedono che il file **esista**; `add`
-  richiede che **non** esista; niente path assoluti o con `..`; niente duplicati.
-  Vengono raccolti **tutti** gli errori in un colpo solo.
+- `path` is relative to the root and must point to a `.py` module.
+- Unlisted modules are automatically `present`; listing `present` is redundant (emits a
+  warning).
+- Validation rules: `modify`/`remove` require the file to **exist**; `add` requires it to
+  **not** exist; no absolute or `..` paths; no duplicates. **All** errors are collected at
+  once.
 
-### Livello simboli (classi / funzioni / metodi)
+### Symbol level (classes / functions / methods)
 
-Un `path` può puntare a un **simbolo** dentro un modulo con il selettore `::`:
+A `path` can point to a **symbol** inside a module with the `::` selector:
 
 ```json
 {"path": "pkg/api.py::Client.run", "status": "modify", "note": "retry"}
@@ -80,91 +80,90 @@ Un `path` può puntare a un **simbolo** dentro un modulo con il selettore `::`:
 {"path": "pkg/api.py::parse()",    "status": "add"}
 ```
 
-- diffplot fa il **parse AST** del modulo. Solo i moduli con almeno una modifica di
-  simbolo vengono **espansi**; gli altri restano card compatte.
-- Di default la card espansa mostra **solo i simboli cambiati** (add/remove/modify) —
-  sui moduli grandi elencarli tutti è rumoroso — più l'header della classe a cui
-  appartiene un metodo cambiato (così il rientro resta leggibile). Con `--all-symbols`
-  vengono mostrati anche tutti i fratelli `present` come contesto.
-- Granularità: funzioni e classi top-level, più i metodi (nome qualificato `Classe.metodo`).
-- Resa per **kind**: le classi sono righe-header, i loro metodi sono rientrati sotto
-  (nome corto, senza prefisso `Classe.`), le funzioni top-level restano a sinistra.
-- Ogni funzione/metodo mostra la **firma** estratta dall'AST: i parametri sono indicati
-  per **tipo** (i nomi e i default sono omessi, i qualificatori di modulo rimossi —
-  `model.Symbol`→`Symbol`, `self`/`cls` tolti dai metodi) più il tipo di ritorno. Le firme
-  lunghe **vanno a capo** (niente troncamento) e la card cresce in altezza. Visibile anche
-  via `diffplot symbols`.
-- Le classi mostrano le **basi inline** (ereditarietà): `ManifestError(Exception)`
-  (qualificatori rimossi, `object` implicito omesso).
-- **Visibilità API**: i simboli **interni** hanno il nome attenuato (grigio); il
-  "pubblico" è definito da `__all__` se presente, altrimenti dalla convenzione underscore
-  (i dunder come `__init__` contano come pubblici). Il glyph di stato resta colorato.
-- Un modulo con voci-simbolo diventa automaticamente `modify` (o `add` se il file non
-  esiste ancora — in tal caso i simboli vanno dichiarati tutti come `add`, col marcatore
-  `()` per distinguere funzioni da classi).
-- Validazione: `add` di un simbolo richiede che **non** esista; `modify`/`remove` che
-  esista; niente conflitto fra una voce modulo-livello `add`/`remove` e voci-simbolo sullo
-  stesso file; i moduli non parsabili (`SyntaxError`) sono un errore.
+- diffplot **AST-parses** the module. Only modules with at least one symbol-level change
+  are **expanded**; the others stay compact cards.
+- By default an expanded card shows **only the changed symbols** (add/remove/modify) — on
+  large modules listing everything is noisy — plus the header of the class that owns a
+  changed method (so the indentation stays meaningful). With `--all-symbols` all `present`
+  siblings are shown as context too.
+- Granularity: top-level functions and classes, plus methods (qualified name
+  `Class.method`).
+- **Kind** rendering: classes are header rows, their methods are indented underneath (short
+  name, no `Class.` prefix), top-level functions stay flush left.
+- Each function/method shows the **signature** extracted from the AST: parameters are shown
+  by **type** (names and defaults omitted, module qualifiers stripped — `model.Symbol` →
+  `Symbol`, `self`/`cls` dropped from methods) plus the return type. Long signatures **wrap**
+  (no truncation) and the card grows taller. Also visible via `diffplot symbols`.
+- Classes show their **bases inline** (inheritance): `ManifestError(Exception)` (qualifiers
+  stripped, implicit `object` omitted).
+- **API visibility**: **internal** symbols have a dimmed (grey) name; "public" is defined by
+  `__all__` if present, otherwise by the underscore convention (dunders like `__init__`
+  count as public). The status glyph stays colored.
+- A module with symbol entries automatically becomes `modify` (or `add` if the file does
+  not yet exist — in that case its symbols must all be declared as `add`, with the `()`
+  marker to tell functions from classes).
+- Validation: adding a symbol requires it to **not** exist; `modify`/`remove` require it to
+  exist; no conflict between a module-level `add`/`remove` entry and symbol entries on the
+  same file; modules that fail to parse (`SyntaxError`) are an error.
 
-Usa `diffplot symbols ROOT PATH` per elencare i simboli indirizzabili di un modulo.
+Use `diffplot symbols ROOT PATH` to list a module's addressable symbols.
 
-Un esempio completo (moduli + simboli) è in
+A full example (modules + symbols) is in
 [`etc/example-manifest.json`](etc/example-manifest.json).
 
-### Grafo import e blast-radius
+### Import graph and blast-radius
 
-diffplot fa il parse AST di **tutti** i moduli e ricostruisce il grafo di import
-**interno** (stdlib e terze parti scartate). Dato l'insieme dei moduli cambiati
-(`modify`/`remove`), evidenzia chi ne risente:
+diffplot AST-parses **all** modules and reconstructs the **internal** import graph (stdlib
+and third-party dropped). Given the set of changed modules (`modify`/`remove`), it
+highlights what is affected:
 
-- I moduli **impattati** ricevono il tag `↯` — intenso per gli importatori diretti
-  (1-hop), tenue per quelli a catena (transitivi).
-- Una **freccia** collega ogni importatore diretto al modulo cambiato; la freccia verso
-  un modulo `remove` è rosa (import *dangling*).
-- Un modulo rimosso ma ancora importato da uno che sopravvive genera un **warning**
-  (non blocca il render).
+- **Impacted** modules get the `↯` tag — strong for direct importers (1-hop), faint for
+  transitive ones (along the chain).
+- An **arrow** connects each direct importer to the changed module; the arrow toward a
+  `remove`d module is rose (a *dangling* import).
+- A module that is removed but still imported by a surviving one emits a **warning** (it
+  does not block the render).
 
-Quando l'impatto è attivo, dentro ogni package i moduli sono ordinati per **dipendenza
-di import** (i moduli importati stanno più in alto, chi li importa più in basso), così le
-frecce — disegnate come curve di Bézier — tendono a fluire nella stessa direzione. Con
-`--no-impact` l'ordine torna alfabetico.
+When impact is on, within each package the modules are ordered by **import dependency**
+(imported modules sit higher, importers lower), so the arrows — drawn as Bézier curves —
+tend to flow in the same direction. With `--no-impact` the order falls back to alphabetical.
 
-Sui moduli **cambiati e impattati** compaiono anche le **metriche**:
-- **fan-in/fan-out** in basso a destra della card (`↓N ↑M`): proprietà di accoppiamento del
-  modulo (↓ = quanti moduli lo importano, ↑ = quanti ne importa).
-- **dimensione (LOC)** alla granularità del cambiamento: il **totale del modulo** in basso
-  a sinistra sulle card non espanse; la **taglia del singolo simbolo** (numerino a destra
-  della riga) sulle card espanse. Il numero dei **simboli più grandi** è in grassetto, così
-  i cambiamenti corposi saltano all'occhio.
+On **changed and impacted** modules the **metrics** also appear:
+- **fan-in/fan-out** at the bottom-right of the card (`↓N ↑M`): the module's coupling
+  (↓ = how many modules import it, ↑ = how many it imports).
+- **size (LOC)** at the granularity of the change: the **module total** at the bottom-left
+  on non-expanded cards; the **size of each symbol** (number to the right of the row) on
+  expanded cards. The number of the **largest symbols** is bold, so substantial changes
+  stand out.
 
-Le metriche derivano dal grafo, quindi seguono `--no-impact`.
+Metrics derive from the graph, so they follow `--no-impact`.
 
-L'analisi è automatica quando c'è un manifest; usa `--no-impact` per il diff "piatto".
-Per ispezionare il grafo a parte:
+The analysis is automatic when a manifest is present; use `--no-impact` for the "flat" diff.
+To inspect the graph on its own:
 
 ```bash
-diffplot imports src                      # grafo delle dipendenze (JSON)
-diffplot imports src --manifest changes.json   # + moduli impattati (con livello) e dangling
+diffplot imports src                      # dependency graph (JSON)
+diffplot imports src --manifest changes.json   # + impacted modules (with level) and dangling
 ```
 
-Limiti dichiarati: import dinamici (`importlib`) invisibili; `import *` risolto al modulo;
-import dentro funzioni/`TYPE_CHECKING` inclusi.
+Stated limits: dynamic imports (`importlib`) are invisible; `import *` resolves to its
+module; imports inside functions / `TYPE_CHECKING` blocks are included.
 
-## Stati e palette (light theme)
+## Statuses and palette (light theme)
 
-| Stato | Glyph | Colore (fill / stroke) |
+| Status | Glyph | Color (fill / stroke) |
 |---|---|---|
 | present | ✓ | `#cffafe` / `#0891b2` (cyan) |
-| add | + | `#d1fae5` / `#059669` (verde) |
-| modify | ~ | `#fffbeb` / `#d97706` (amber, tratteggiato) |
-| remove | − | `#fef2f2` / `#e11d48` (rosa, tratteggiato) |
+| add | + | `#d1fae5` / `#059669` (green) |
+| modify | ~ | `#fffbeb` / `#d97706` (amber, dashed) |
+| remove | − | `#fef2f2` / `#e11d48` (rose, dashed) |
 
-## Exit code
+## Exit codes
 
-`0` ok · `1` uso / radice non valida · `2` errore di validazione manifest · `3`
-auto-validazione dell'SVG fallita · `4` errore di I/O.
+`0` ok · `1` usage / invalid root · `2` manifest validation error · `3` emitted-SVG
+self-validation failed · `4` I/O error.
 
-## Test
+## Tests
 
 ```bash
 python3 -m unittest discover -s tests
