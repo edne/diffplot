@@ -294,8 +294,9 @@ class RenderTests(unittest.TestCase):
         self.assertEqual(doc.documentElement.tagName, "svg")
 
     def test_has_white_background_first(self):
-        self.assertIn('<rect x="0" y="0"', self.svg.split("\n")[1])
-        self.assertIn('fill="#ffffff"', self.svg)
+        first_rect = next(line for line in self.svg.split("\n") if "<rect" in line)
+        self.assertIn('x="0" y="0"', first_rect)
+        self.assertIn('fill="#ffffff"', first_rect)
 
     def test_uses_status_palette(self):
         for status, style in model.STYLE.items():

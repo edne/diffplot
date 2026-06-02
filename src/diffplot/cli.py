@@ -13,7 +13,8 @@ import json
 import sys
 from pathlib import Path, PurePosixPath
 
-from . import layout, overlay, render, scan, symbols
+from . import imports as imports_mod
+from . import layout, model, overlay, render, scan, symbols
 
 EXIT_OK = 0
 EXIT_USAGE = 1
@@ -70,12 +71,14 @@ def _cmd_symbols(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
-def _load_and_validate(args: argparse.Namespace) -> tuple[Path, dict] | int:
+def _load_and_validate(
+    args: argparse.Namespace, graph: imports_mod.Graph | None = None
+) -> tuple[Path, dict] | int:
     """Shared front half of validate/render. Returns (root, manifest) or an exit code."""
     root = Path(args.root)
     text = _read_manifest_text(args.manifest)
     manifest = overlay.load_manifest(text)
-    errors, warnings = overlay.validate(manifest, root)
+    errors, warnings = overlay.validate(manifest, root, graph=graph)
     _emit(warnings, "warning")
     if errors:
         _emit(errors, "error")
@@ -91,12 +94,44 @@ def _cmd_validate(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _cmd_imports(args: argparse.Namespace) -> int:
+    root = Path(args.root)
+    if not root.is_dir():
+        raise NotADirectoryError(f"not a directory: {root}")
+    graph = imports_mod.build_graph(root)
+    adjacency: dict[str, list[str]] = {}
+    for importer, dep in sorted(graph.edges):
+        adjacency.setdefault(importer, []).append(dep)
+    data: dict[str, object] = {"dependencies": {k: sorted(v) for k, v in sorted(adjacency.items())}}
+    if graph.unparsable:
+        data["unparsable"] = list(graph.unparsable)
+    if args.manifest:
+        manifest = overlay.load_manifest(_read_manifest_text(args.manifest))
+        errors, _ = overlay.validate(manifest, root, graph=graph)
+        if errors:
+            _emit(errors, "error")
+            return EXIT_VALIDATION
+        diagram = overlay.build_diagram(root, manifest, graph=graph, compute_impact=False)
+        cards = {c.rel_path: c for cont in diagram.containers for c in cont.cards}
+        changed = {r for r, c in cards.items() if c.status in (model.MODIFY, model.REMOVE)}
+        removed = {r for r, c in cards.items() if c.status == model.REMOVE}
+        data["impacted"] = imports_mod.impacted(graph, changed)
+        data["dangling"] = [
+            {"importer": i, "removed": r} for i, r in imports_mod.dangling(graph, removed)
+        ]
+    _write(args.out, json.dumps(data, indent=2, ensure_ascii=False, sort_keys=True) + "\n")
+    return EXIT_OK
+
+
 def _cmd_render(args: argparse.Namespace) -> int:
-    result = _load_and_validate(args)
+    graph = None if args.no_impact else imports_mod.build_graph(Path(args.root))
+    result = _load_and_validate(args, graph=graph)
     if isinstance(result, int):
         return result
     root, manifest = result
-    diagram = overlay.build_diagram(root, manifest)
+    diagram = overlay.build_diagram(
+        root, manifest, graph=graph, compute_impact=not args.no_impact
+    )
     lay = layout.compute(diagram)
     try:
         svg = render.render(lay, validate=not args.no_validate)
@@ -119,6 +154,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_scan.add_argument("--out", help="output file (default: stdout)")
     p_scan.set_defaults(func=_cmd_scan)
 
+    p_imp = sub.add_parser("imports", help="dump the internal import graph (and change impact) as JSON")
+    p_imp.add_argument("root", help="codebase root")
+    p_imp.add_argument("--manifest", help="manifest JSON file, or '-' (adds impacted + dangling)")
+    p_imp.add_argument("--out", help="output file (default: stdout)")
+    p_imp.set_defaults(func=_cmd_imports)
+
     p_sym = sub.add_parser("symbols", help="dump the discoverable symbols of one module as JSON")
     p_sym.add_argument("root", help="codebase root")
     p_sym.add_argument("path", help="module path relative to root (e.g. pkg/mod.py)")
@@ -136,6 +177,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_render.add_argument("--out", help="output SVG file (default: stdout)")
     p_render.add_argument(
         "--no-validate", action="store_true", help="skip parsing the emitted SVG back as XML"
+    )
+    p_render.add_argument(
+        "--no-impact", action="store_true", help="skip import-graph impact (flat module diff only)"
     )
     p_render.set_defaults(func=_cmd_render)
 

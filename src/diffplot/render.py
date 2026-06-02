@@ -29,6 +29,16 @@ NOTE_BUDGET = 38  # chars that fit on a card's note line
 TITLE_BUDGET = 56  # chars on a container header
 SYMBOL_BUDGET = 30  # chars on a symbol row
 
+# Arrow markers for import edges (slate) and dangling edges toward a removed module (rose).
+DEFS = (
+    '<defs>'
+    '<marker id="imp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" '
+    'orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/></marker>'
+    '<marker id="dng" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" '
+    'orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#e11d48"/></marker>'
+    '</defs>'
+)
+
 
 def _attrs(pairs: dict[str, object]) -> str:
     return "".join(f" {k}={quoteattr(str(v))}" for k, v in pairs.items())
@@ -73,6 +83,17 @@ def _card_svg(box: layout_mod.CardBox) -> list[str]:
             f"{style.glyph} {_truncate(card.name, NAME_BUDGET, keep_tail=True)}",
         ),
     ]
+    if card.impact:
+        lines.append(
+            _el(
+                "text",
+                {
+                    "x": box.x + box.w - 8, "y": box.y + 18, "text-anchor": "end",
+                    "font-size": 12, "fill": "#475569" if card.impact == 1 else "#94a3b8",
+                },
+                "↯",
+            )
+        )
     if card.symbols:
         for i, sym in enumerate(card.symbols):
             sym_style = model.STYLE[sym.status]
@@ -119,9 +140,41 @@ def _container_svg(box: layout_mod.ContainerBox) -> list[str]:
     return lines
 
 
+def _edge_svg(edge: layout_mod.Edge) -> str:
+    stroke = "#94a3b8" if edge.kind == "import" else "#e11d48"
+    marker = "imp" if edge.kind == "import" else "dng"
+    return _el(
+        "path",
+        {
+            "d": (
+                f"M {edge.x1} {edge.y1} C {edge.cx1} {edge.cy1} "
+                f"{edge.cx2} {edge.cy2} {edge.x2} {edge.y2}"
+            ),
+            "fill": "none", "stroke": stroke, "stroke-width": 1.3,
+            "stroke-dasharray": "5 3", "marker-end": f"url(#{marker})",
+        },
+    )
+
+
 def _legend_svg(lay: layout_mod.Layout) -> list[str]:
     lines: list[str] = []
     for item in lay.legend:
+        if item.status == layout_mod.IMPACTED:
+            lines.append(
+                _el(
+                    "text",
+                    {"x": item.swatch_x, "y": lay.legend_y, "font-size": 11, "font-weight": 700, "fill": "#475569"},
+                    "↯",
+                )
+            )
+            lines.append(
+                _el(
+                    "text",
+                    {"x": item.label_x, "y": lay.legend_y, "font-size": 11, "fill": "#334155"},
+                    "impatto import",
+                )
+            )
+            continue
         style = model.STYLE[item.status]
         lines.append(
             _el(
@@ -149,6 +202,7 @@ def render(lay: layout_mod.Layout, validate: bool = True) -> str:
     raises before the string is returned.
     """
     body: list[str] = [
+        DEFS,
         _el(
             "rect",
             {"x": 0, "y": 0, "width": lay.width, "height": lay.height, "fill": "#ffffff"},
@@ -183,6 +237,8 @@ def render(lay: layout_mod.Layout, validate: bool = True) -> str:
         )
     for box in lay.containers:
         body.extend(_container_svg(box))
+    for edge in lay.edges:  # arrows on top of cards so the heads stay visible
+        body.append(_edge_svg(edge))
     body.extend(_legend_svg(lay))
     body.append(
         _el(

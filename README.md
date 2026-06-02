@@ -96,6 +96,35 @@ Usa `diffplot symbols ROOT PATH` per elencare i simboli indirizzabili di un modu
 Un esempio completo (moduli + simboli) è in
 [`etc/example-manifest.json`](etc/example-manifest.json).
 
+### Grafo import e blast-radius
+
+diffplot fa il parse AST di **tutti** i moduli e ricostruisce il grafo di import
+**interno** (stdlib e terze parti scartate). Dato l'insieme dei moduli cambiati
+(`modify`/`remove`), evidenzia chi ne risente:
+
+- I moduli **impattati** ricevono il tag `↯` — intenso per gli importatori diretti
+  (1-hop), tenue per quelli a catena (transitivi).
+- Una **freccia** collega ogni importatore diretto al modulo cambiato; la freccia verso
+  un modulo `remove` è rosa (import *dangling*).
+- Un modulo rimosso ma ancora importato da uno che sopravvive genera un **warning**
+  (non blocca il render).
+
+Quando l'impatto è attivo, dentro ogni package i moduli sono ordinati per **dipendenza
+di import** (i moduli importati stanno più in alto, chi li importa più in basso), così le
+frecce — disegnate come curve di Bézier — tendono a fluire nella stessa direzione. Con
+`--no-impact` l'ordine torna alfabetico.
+
+L'analisi è automatica quando c'è un manifest; usa `--no-impact` per il diff "piatto".
+Per ispezionare il grafo a parte:
+
+```bash
+diffplot imports src                      # grafo delle dipendenze (JSON)
+diffplot imports src --manifest changes.json   # + moduli impattati (con livello) e dangling
+```
+
+Limiti dichiarati: import dinamici (`importlib`) invisibili; `import *` risolto al modulo;
+import dentro funzioni/`TYPE_CHECKING` inclusi.
+
 ## Stati e palette (light theme)
 
 | Stato | Glyph | Colore (fill / stroke) |

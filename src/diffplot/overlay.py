@@ -19,6 +19,7 @@ from __future__ import annotations
 import json
 from pathlib import Path, PurePosixPath
 
+from . import imports as imports_mod
 from . import model, scan, symbols
 
 
@@ -77,13 +78,18 @@ class _SymbolCache:
         return result
 
 
-def validate(manifest: dict, root: Path) -> tuple[list[str], list[str]]:
+def validate(
+    manifest: dict, root: Path, graph: imports_mod.Graph | None = None
+) -> tuple[list[str], list[str]]:
     """Check a manifest against ``root``. Return ``(errors, warnings)``.
 
-    Collects *every* problem rather than stopping at the first.
+    Collects *every* problem rather than stopping at the first. When the manifest removes
+    a module that a surviving module still imports, a 'dangling import' warning is added
+    (using ``graph`` if given, else one is built on demand).
     """
     errors: list[str] = []
     warnings: list[str] = []
+    removed: set[str] = set()
 
     for key in ("title", "subtitle"):
         if key in manifest and not isinstance(manifest[key], str):
@@ -140,6 +146,8 @@ def validate(manifest: dict, root: Path) -> tuple[list[str], list[str]]:
 
         if qual is None:
             module_level.setdefault(rel, []).append(status)
+            if status == model.REMOVE:
+                removed.add(rel)
             if status == model.PRESENT:
                 warnings.append(f"{where}: status 'present' for '{rel}' is redundant (unlisted modules are already present)")
             elif status == model.ADD and exists:
@@ -179,6 +187,12 @@ def validate(manifest: dict, root: Path) -> tuple[list[str], list[str]]:
                 f"module '{rel}' has both a module-level {conflicting[0]!r} and symbol-level changes"
             )
 
+    # Dangling: a removed module still imported by a surviving one (warning, not fatal).
+    if removed:
+        g = graph if graph is not None else imports_mod.build_graph(root)
+        for importer, rem in imports_mod.dangling(g, removed):
+            warnings.append(f"'{rem}' is removed but still imported by '{importer}'")
+
     return errors, warnings
 
 
@@ -211,8 +225,18 @@ def _build_symbols(
     return sorted(result.values(), key=lambda s: s.qualname)
 
 
-def build_diagram(root: Path, manifest: dict) -> model.Diagram:
-    """Merge a (validated) manifest onto a scan and return a :class:`Diagram`."""
+def build_diagram(
+    root: Path,
+    manifest: dict,
+    graph: imports_mod.Graph | None = None,
+    compute_impact: bool = True,
+) -> model.Diagram:
+    """Merge a (validated) manifest onto a scan and return a :class:`Diagram`.
+
+    When ``compute_impact`` is set, the internal import graph is used to tag modules
+    impacted by changed (modify/remove) modules and to add 1-hop import arrows toward
+    them. ``graph`` is reused if given, else built on demand.
+    """
     root = Path(root)
 
     module_level: dict[str, tuple[str, str]] = {}  # rel -> (status, note)
@@ -230,6 +254,13 @@ def build_diagram(root: Path, manifest: dict) -> model.Diagram:
 
     all_modules = set(scan.scan_modules(root)) | set(module_level) | set(symbol_changes)
     scanned = set(scan.scan_modules(root))
+
+    # The graph (when impact is on) also drives intra-container ordering.
+    graph_for_layout = (
+        (graph if graph is not None else imports_mod.build_graph(root))
+        if compute_impact
+        else None
+    )
 
     counts = {model.ADD: 0, model.MODIFY: 0, model.REMOVE: 0, model.PRESENT: 0}
     by_container: dict[str, list[model.Card]] = {}
@@ -259,7 +290,7 @@ def build_diagram(root: Path, manifest: dict) -> model.Diagram:
 
     containers: list[model.Container] = []
     for name in sorted(by_container):
-        cards = sorted(by_container[name], key=lambda c: c.rel_path)
+        cards = _order_cards(by_container[name], graph_for_layout)
         dir_exists = name == "." or (root / name).is_dir()
         all_added = all(c.status == model.ADD for c in cards)
         status = model.ADD if (not dir_exists and all_added) else model.PRESENT
@@ -267,4 +298,68 @@ def build_diagram(root: Path, manifest: dict) -> model.Diagram:
 
     title = manifest.get("title") or f"Proposed changes — {root.name or root.as_posix()}"
     subtitle = manifest.get("subtitle") or _default_subtitle(counts)
-    return model.Diagram(title=title, subtitle=subtitle, containers=containers)
+    diagram = model.Diagram(title=title, subtitle=subtitle, containers=containers)
+
+    if compute_impact:
+        _apply_impact(root, diagram, graph_for_layout)
+    return diagram
+
+
+def _intra_levels(rels: set[str], edges) -> dict[str, int]:
+    """Longest intra-container dependency depth per module (imported modules → lower)."""
+    deps: dict[str, set[str]] = {r: set() for r in rels}
+    for importer, dep in edges:
+        if importer in deps and dep in rels and importer != dep:
+            deps[importer].add(dep)
+
+    level: dict[str, int] = {}
+    in_progress: set[str] = set()
+
+    def depth(r: str) -> int:
+        if r in level:
+            return level[r]
+        if r in in_progress:  # import cycle: break deterministically
+            return 0
+        in_progress.add(r)
+        out = deps[r]
+        value = 0 if not out else 1 + max(depth(x) for x in sorted(out))
+        in_progress.discard(r)
+        level[r] = value
+        return value
+
+    for r in sorted(rels):
+        depth(r)
+    return level
+
+
+def _order_cards(cards: list[model.Card], graph: imports_mod.Graph | None) -> list[model.Card]:
+    """Order cards within a container: by import dependency when a graph is available
+    (imported modules first), else alphabetically."""
+    if graph is None:
+        return sorted(cards, key=lambda c: c.rel_path)
+    level = _intra_levels({c.rel_path for c in cards}, graph.edges)
+    return sorted(cards, key=lambda c: (level[c.rel_path], c.rel_path))
+
+
+def _apply_impact(
+    root: Path, diagram: model.Diagram, graph: imports_mod.Graph | None
+) -> None:
+    """Tag impacted cards and populate 1-hop import arrows toward changed modules."""
+    cards = {c.rel_path: c for cont in diagram.containers for c in cont.cards}
+    changed = {rel for rel, c in cards.items() if c.status in (model.MODIFY, model.REMOVE)}
+    if not changed:
+        return
+    removed = {rel for rel, c in cards.items() if c.status == model.REMOVE}
+
+    g = graph if graph is not None else imports_mod.build_graph(root)
+    for rel, level in imports_mod.impacted(g, changed).items():
+        if rel in cards and cards[rel].status == model.PRESENT:
+            cards[rel].impact = level
+
+    edges: list[tuple[str, str, str]] = []
+    for importer, dep in sorted(g.edges):
+        if dep not in changed or importer not in cards:
+            continue
+        kind = "dangling" if (dep in removed and importer not in removed) else "import"
+        edges.append((importer, dep, kind))
+    diagram.edges = edges

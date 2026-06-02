@@ -59,6 +59,27 @@ class LegendItem:
 
 
 @dataclass
+class Edge:
+    """A cubic-bezier import arrow. Leaves the source and enters the target orthogonally
+    to the box side it touches; the tip lands slightly *inside* the target so the
+    arrowhead reads clearly even when two boxes are close together."""
+
+    x1: int
+    y1: int
+    cx1: int
+    cy1: int
+    cx2: int
+    cy2: int
+    x2: int
+    y2: int
+    kind: str  # "import" | "dangling"
+
+
+# Legend pseudo-status for the impact marker (rendered as a glyph, not a swatch).
+IMPACTED = "_impacted"
+
+
+@dataclass
 class Layout:
     width: int
     height: int
@@ -70,11 +91,16 @@ class Layout:
     note: str
     note_y: int
     empty_note: str = ""
+    edges: list[Edge] = field(default_factory=list)
 
 
 NOTE = (
     "Card color = diff status (unlisted modules are present). "
     "Containers group modules by top-level directory."
+)
+NOTE_IMPACT = (
+    "Card color = diff status. ↯ = module impacted by an import toward a changed module "
+    "(solid = direct, faint = transitive); arrow = import toward a changed module."
 )
 EMPTY_NOTE = "No Python modules found under the scanned root."
 
@@ -114,16 +140,63 @@ def _place_cards(box_x: int, box_y: int, cards: list[model.Card]) -> list[CardBo
     return boxes
 
 
-def _legend(content_bottom: int, width: int) -> tuple[list[LegendItem], int]:
-    """Lay the status legend out in one row under the content."""
+def _legend(content_bottom: int, width: int, has_impact: bool) -> tuple[list[LegendItem], int]:
+    """Lay the status legend out in one row under the content.
+
+    When ``has_impact`` is set, an extra entry for the import-impact marker is appended.
+    """
     legend_y = content_bottom + 28
+    statuses = list(model.LEGEND_ORDER) + ([IMPACTED] if has_impact else [])
+    step = (width - 2 * PAGE_PAD) // len(statuses)
     items: list[LegendItem] = []
-    x = PAGE_PAD
-    step = (width - 2 * PAGE_PAD) // len(model.LEGEND_ORDER)
-    for i, status in enumerate(model.LEGEND_ORDER):
-        swatch_x = x + i * step
+    for i, status in enumerate(statuses):
+        swatch_x = PAGE_PAD + i * step
         items.append(LegendItem(status=status, swatch_x=swatch_x, label_x=swatch_x + 21))
     return items, legend_y
+
+
+# How far the arrow tip lands inside the target box (≈ arrowhead size), so the head reads
+# clearly instead of being squeezed into the inter-card gap.
+EDGE_INSET = 7
+
+
+def _border_point(
+    box: "ContainerBox | CardBox", tx: float, ty: float
+) -> tuple[int, int, int, int]:
+    """Where the ray from ``box`` center toward (tx,ty) crosses the border, plus the
+    outward unit normal of the side it crosses (so curves can attach orthogonally)."""
+    cx, cy = box.x + box.w / 2, box.y + box.h / 2
+    dx, dy = tx - cx, ty - cy
+    if dx == 0 and dy == 0:
+        return int(cx), int(cy), 0, 0
+    sx = (box.w / 2) / abs(dx) if dx else float("inf")
+    sy = (box.h / 2) / abs(dy) if dy else float("inf")
+    s = min(sx, sy)
+    px, py = cx + dx * s, cy + dy * s
+    if sx <= sy:  # crossed a left/right side → horizontal normal
+        return int(px), int(py), (1 if dx > 0 else -1), 0
+    return int(px), int(py), 0, (1 if dy > 0 else -1)  # top/bottom side → vertical normal
+
+
+def _edges(diagram: model.Diagram, cards: dict[str, CardBox]) -> list[Edge]:
+    out: list[Edge] = []
+    for importer, dep, kind in diagram.edges:
+        bi, bd = cards.get(importer), cards.get(dep)
+        if bi is None or bd is None:
+            continue
+        ci = (bi.x + bi.w / 2, bi.y + bi.h / 2)
+        cd = (bd.x + bd.w / 2, bd.y + bd.h / 2)
+        sx, sy, nsx, nsy = _border_point(bi, cd[0], cd[1])
+        ex, ey, nex, ney = _border_point(bd, ci[0], ci[1])
+        dist = ((ex - sx) ** 2 + (ey - sy) ** 2) ** 0.5
+        # control-handle length: ~0.4·dist, capped, and never more than 0.6·dist so
+        # short edges between adjacent boxes don't overshoot into a loop.
+        d = min(max(dist * 0.4, 8.0), 50.0, dist * 0.6)
+        cx1, cy1 = int(sx + nsx * d), int(sy + nsy * d)
+        cx2, cy2 = int(ex + nex * d), int(ey + ney * d)
+        tipx, tipy = int(ex - nex * EDGE_INSET), int(ey - ney * EDGE_INSET)
+        out.append(Edge(sx, sy, cx1, cy1, cx2, cy2, tipx, tipy, kind))
+    return out
 
 
 def compute(diagram: model.Diagram) -> Layout:
@@ -134,8 +207,10 @@ def compute(diagram: model.Diagram) -> Layout:
     n_cols = min(CANVAS_COLS, max(1, len(containers)))
     width = PAGE_PAD * 2 + n_cols * CONTAINER_W + (n_cols - 1) * CONTAINER_GAP
 
+    has_impact = bool(diagram.edges) or any(c.impact for cont in containers for c in cont.cards)
+
     if not containers:
-        legend, legend_y = _legend(TOP_OFFSET + 24, width)
+        legend, legend_y = _legend(TOP_OFFSET + 24, width, has_impact)
         note_y = legend_y + 30
         return Layout(
             width=width,
@@ -171,7 +246,9 @@ def compute(diagram: model.Diagram) -> Layout:
         content_bottom = row_y + row_h
         row_y = content_bottom + CONTAINER_GAP
 
-    legend, legend_y = _legend(content_bottom, width)
+    card_boxes = {cb.card.rel_path: cb for box in boxes for cb in box.cards}
+    edges = _edges(diagram, card_boxes)
+    legend, legend_y = _legend(content_bottom, width, has_impact)
     note_y = legend_y + 30
     return Layout(
         width=width,
@@ -181,6 +258,7 @@ def compute(diagram: model.Diagram) -> Layout:
         containers=boxes,
         legend=legend,
         legend_y=legend_y,
-        note=NOTE,
+        note=NOTE_IMPACT if has_impact else NOTE,
         note_y=note_y,
+        edges=edges,
     )

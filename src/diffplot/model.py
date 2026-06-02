@@ -86,6 +86,8 @@ class Card:
     status: str
     note: str = ""
     symbols: list[Symbol] = field(default_factory=list)
+    # 0 = not impacted; 1 = direct importer of a changed module; >=2 = transitive.
+    impact: int = 0
 
 
 @dataclass
@@ -101,8 +103,14 @@ class Container:
 
 @dataclass
 class Diagram:
-    """The whole picture: a title, a subtitle, and the ordered containers."""
+    """The whole picture: a title, a subtitle, the ordered containers, and import edges.
+
+    ``edges`` are ``(importer_rel, imported_rel, kind)`` triples for 1-hop import arrows
+    drawn toward changed modules; ``kind`` is ``"import"`` or ``"dangling"`` (a surviving
+    module importing a removed one).
+    """
 
     title: str
     subtitle: str
     containers: list[Container] = field(default_factory=list)
+    edges: list[tuple[str, str, str]] = field(default_factory=list)
